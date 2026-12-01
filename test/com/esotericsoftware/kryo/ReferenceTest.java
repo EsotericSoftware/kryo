@@ -114,6 +114,27 @@ class ReferenceTest extends KryoTestCase {
 		fail("Exception was expected");
 	}
 
+	// A serializer that throws leaves the reference ID reserved for its object on the stack, and reset doesn't clear the stack, so
+	// every failed read by a reused Kryo, eg from a pool, adds to it.
+	@Test
+	void testReferenceIdsAfterFailedRead () {
+		kryo.setReferences(true);
+		kryo.register(Ordering.class, new FailingSerializer());
+		for (int i = 0; i < 3; i++)
+			assertThrows(KryoException.class, () -> kryo.readObject(new Input(new byte[] {Kryo.NOT_NULL}), Ordering.class));
+		// The ID reserved next is the only one on the stack.
+		assertEquals(1, kryo.readReferenceOrNull(new Input(new byte[] {Kryo.NOT_NULL}), Ordering.class, false));
+	}
+
+	static class FailingSerializer extends Serializer<Ordering> {
+		public void write (Kryo kryo, Output output, Ordering object) {
+		}
+
+		public Ordering read (Kryo kryo, Input input, Class<? extends Ordering> type) {
+			throw new KryoException("Read failed.");
+		}
+	}
+
 	// A serializer that references a provisional object and returns another one, like the serializers for immutable collections:
 	// later references resolve to the returned object, reading and copying.
 	@Test
