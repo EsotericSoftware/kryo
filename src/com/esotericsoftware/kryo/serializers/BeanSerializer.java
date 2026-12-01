@@ -127,11 +127,11 @@ public class BeanSerializer<T> extends Serializer<T> {
 			} catch (InvocationTargetException ex) {
 				throw new KryoException("Error invoking getter method: " + property + " (" + type.getName() + ")", ex);
 			} catch (KryoException ex) {
-				ex.addTrace(property + " (" + type.getName() + ")");
+				ex.addTrace(property.name, type.getName());
 				throw ex;
 			} catch (Throwable t) {
 				KryoException ex = new KryoException(t);
-				ex.addTrace(property + " (" + type.getName() + ")");
+				ex.addTrace(property.name, type.getName());
 				throw ex;
 			}
 		}
@@ -156,11 +156,11 @@ public class BeanSerializer<T> extends Serializer<T> {
 			} catch (InvocationTargetException ex) {
 				throw new KryoException("Error invoking setter method: " + property + " (" + object.getClass().getName() + ")", ex);
 			} catch (KryoException ex) {
-				ex.addTrace(property + " (" + object.getClass().getName() + ")");
+				ex.addTrace(property.name, object.getClass().getName());
 				throw ex;
 			} catch (Throwable t) {
 				KryoException ex = new KryoException(t);
-				ex.addTrace(property + " (" + object.getClass().getName() + ")");
+				ex.addTrace(property.name, object.getClass().getName());
 				throw ex;
 			}
 		}
@@ -176,13 +176,13 @@ public class BeanSerializer<T> extends Serializer<T> {
 				Object value = kryo.copy(property.get(original));
 				property.set(copy, value);
 			} catch (KryoException ex) {
-				ex.addTrace(property + " (" + copy.getClass().getName() + ")");
+				ex.addTrace(property.name, copy.getClass().getName());
 				throw ex;
 			} catch (Exception ex) {
 				throw new KryoException("Error copying bean property: " + property + " (" + copy.getClass().getName() + ")", ex);
 			} catch (Throwable t) {
 				KryoException ex = new KryoException(t);
-				ex.addTrace(property + " (" + copy.getClass().getName() + ")");
+				ex.addTrace(property.name, copy.getClass().getName());
 				throw ex;
 			}
 		}

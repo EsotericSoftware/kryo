@@ -234,6 +234,7 @@ These changes don't affect the serialized format of the default configuration, e
 * `CachedField#getField` returns a `Field` shared by all Kryo instances, see [FieldSerializer and its subclasses](#fieldserializer-and-its-subclasses).
 * `Output#longLength` takes a `long` instead of an `int`, like `Output#writeLong(long, boolean)`.
 * `CompatibleFieldSerializerConfig#getReadUnknownTagData` was renamed to `getReadUnknownFieldData`, like its setter.
+* `KryoException#addTrace(String, String)` adds a field and its class to the trace without a string concatenation. Use it instead of `addTrace(name + " (" + className + ")")` in a serializer that catches exceptions: while a stack overflow unwinds, linking a string concatenation for the first time can fail, and it then throws a `BootstrapMethodError` for the life of the JVM.
 
 ### Deprecated APIs
 

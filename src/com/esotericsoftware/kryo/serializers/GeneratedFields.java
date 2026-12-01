@@ -149,7 +149,7 @@ abstract class GeneratedFields {
 	static KryoException copyError (Throwable t, CachedField field, Object original) {
 		if (t instanceof Error) throw (Error)t;
 		KryoException ex = t instanceof KryoException ? (KryoException)t : new KryoException(t);
-		ex.addTrace(field.name + " (" + className(original.getClass()) + ")");
+		ex.addTrace(field.name, className(original.getClass()));
 		return ex;
 	}
 

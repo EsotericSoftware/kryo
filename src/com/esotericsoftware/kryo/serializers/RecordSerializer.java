@@ -68,11 +68,11 @@ public class RecordSerializer<T> extends ImmutableSerializer<T> {
 					}
 				}
 			} catch (KryoException ex) {
-				ex.addTrace(name + " (" + type.getName() + ")");
+				ex.addTrace(name, type.getName());
 				throw ex;
 			} catch (Throwable t) {
 				KryoException ex = new KryoException(t);
-				ex.addTrace(name + " (" + type.getName() + ")");
+				ex.addTrace(name, type.getName());
 				throw ex;
 			}
 		}
@@ -98,11 +98,11 @@ public class RecordSerializer<T> extends ImmutableSerializer<T> {
 					}
 				}
 			} catch (KryoException ex) {
-				ex.addTrace(name + " (" + type.getName() + ")");
+				ex.addTrace(name, type.getName());
 				throw ex;
 			} catch (Throwable t) {
 				KryoException ex = new KryoException(t);
-				ex.addTrace(name + " (" + type.getName() + ")");
+				ex.addTrace(name, type.getName());
 				throw ex;
 			}
 		}
@@ -125,7 +125,7 @@ public class RecordSerializer<T> extends ImmutableSerializer<T> {
 				accessor.setAccessible(true);
 			} catch (Exception t) {
 				KryoException ex = new KryoException(t);
-				ex.addTrace("Could not retrieve record component accessor (" + component.getDeclaringRecord().getName() + ")");
+				ex.addTrace("Could not retrieve record component accessor", component.getDeclaringRecord().getName());
 				throw ex;
 			}
 		}
@@ -135,7 +135,7 @@ public class RecordSerializer<T> extends ImmutableSerializer<T> {
 				return accessor.invoke(record);
 			} catch (Exception t) {
 				KryoException ex = new KryoException(t);
-				ex.addTrace("Could not retrieve record component value (" + record.getClass().getName() + ")");
+				ex.addTrace("Could not retrieve record component value", record.getClass().getName());
 				throw ex;
 			}
 		}
@@ -158,7 +158,7 @@ public class RecordSerializer<T> extends ImmutableSerializer<T> {
 			return (T)CONSTRUCTOR.get(recordType).newInstance(args);
 		} catch (Throwable t) {
 			KryoException ex = new KryoException(t);
-			ex.addTrace("Could not construct type (" + recordType.getName() + ")");
+			ex.addTrace("Could not construct type", recordType.getName());
 			throw ex;
 		}
 	}
@@ -173,7 +173,7 @@ public class RecordSerializer<T> extends ImmutableSerializer<T> {
 			return canonicalConstructor;
 		} catch (Throwable t) {
 			KryoException ex = new KryoException(t);
-			ex.addTrace("Could not retrieve record canonical constructor (" + recordType.getName() + ")");
+			ex.addTrace("Could not retrieve record canonical constructor", recordType.getName());
 			throw ex;
 		}
 	}
