@@ -424,6 +424,8 @@ public class FieldSerializer<T> extends Serializer<T> {
 		try {
 			return (T)recordConstructor.newInstance(values);
 		} catch (InvocationTargetException ex) {
+			// Rethrown, so no message is built while it unwinds, see KryoException#addTrace(String, Class).
+			if (ex.getCause() instanceof StackOverflowError) throw (StackOverflowError)ex.getCause();
 			throw new KryoException("Error constructing record: " + className(type), ex.getCause());
 		} catch (Exception ex) {
 			throw new KryoException("Error constructing record: " + className(type), ex);
