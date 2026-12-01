@@ -123,6 +123,10 @@
 							<!-- The code that needs a newer JDK and the tests, which use JDK internals, are compiled with source and
 								target instead of release, which javac warns about. -->
 							<arg>-Xlint:-options</arg>
+							<!-- String concatenation with StringBuilder instead of invokedynamic, like the JDK compiles java.base. A call
+								site linked for the first time during a StackOverflowError fails for good, so the error messages built
+								after a stack overflow and all later ones at that call site threw BootstrapMethodError on Java 25+. -->
+							<arg>-XDstringConcat=inline</arg>
 						</compilerArgs>
 					</configuration>
 					<executions>
