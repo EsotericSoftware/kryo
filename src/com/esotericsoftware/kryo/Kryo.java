@@ -985,6 +985,7 @@ public class Kryo {
 		generics.reset();
 		if (references) {
 			referenceResolver.reset();
+			readReferenceIds.clear();
 			readObject = null;
 		}
 
