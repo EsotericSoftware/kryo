@@ -932,6 +932,41 @@ class FieldSerializerTest extends KryoTestCase {
 		doAssertEquals(o, copy);
 	}
 
+	@Test
+	void testStringFieldClassNotAssignableToFieldType () {
+		// Kryo 5 matched T of GenericNumberValue by name to T of GenericSubclass and resolved it to String, though the field is a
+		// Number. Kryo 6 resolves it to Integer (#1543), also with the Kryo 5 format, so the field never holds a String.
+		for (Kryo.Format format : Kryo.Format.values()) {
+			Kryo writer = new Kryo();
+			writer.register(StringValue.class, 100);
+			Output output = new Output(64);
+			writer.writeObject(output, new StringValue());
+
+			Kryo reader = new Kryo();
+			reader.setFormat(format);
+			reader.register(StringTypeArgument.class, 100);
+			StringTypeArgument read = reader.readObject(new Input(output.toBytes()), StringTypeArgument.class);
+			assertInstanceOf(Integer.class, read.value, format.toString());
+		}
+	}
+
+	public static class StringValue {
+		public String value = "string";
+	}
+
+	public static class GenericNumberValue<T extends Number> {
+		public T value;
+	}
+
+	public static class IntegerValue extends GenericNumberValue<Integer> {
+	}
+
+	public static class GenericSubclass<T> extends IntegerValue {
+	}
+
+	public static class StringTypeArgument extends GenericSubclass<String> {
+	}
+
 	public static class DefaultTypes {
 		// Primitives.
 		public boolean booleanField;

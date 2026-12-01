@@ -80,7 +80,7 @@
 		<dependency>
 			<groupId>org.apache.commons</groupId>
 			<artifactId>commons-lang3</artifactId>
-			<version>3.21.0</version>
+			<version>3.22.0</version>
 			<scope>test</scope>
 		</dependency>
 		<!-- The released Kryo 5, relocated to com.esotericsoftware.kryo.kryo5, to test the Kryo 5 format against it. Update it by
@@ -102,7 +102,7 @@
 				<plugin>
 					<groupId>org.codehaus.mojo</groupId>
 					<artifactId>build-helper-maven-plugin</artifactId>
-					<version>3.6.2</version>
+					<version>3.8.0</version>
 				</plugin>
 
 				<plugin>
@@ -265,7 +265,7 @@
 				<plugin>
 					<groupId>org.apache.maven.plugins</groupId>
 					<artifactId>maven-enforcer-plugin</artifactId>
-					<version>3.6.3</version>
+					<version>3.7.0</version>
 				</plugin>
 
 				<plugin>
@@ -313,7 +313,7 @@
 						<configuration>
 							<rules>
 								<requireMavenVersion>
-									<version>3.6.3</version>
+									<version>3.7.0</version>
 								</requireMavenVersion>
 							</rules>
 						</configuration>
@@ -418,7 +418,7 @@
 					<plugin>
 						<groupId>org.apache.maven.plugins</groupId>
 						<artifactId>maven-enforcer-plugin</artifactId>
-						<version>3.6.3</version>
+						<version>3.7.0</version>
 						<executions>
 							<execution>
 								<goals>

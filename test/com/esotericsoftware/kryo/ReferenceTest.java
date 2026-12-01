@@ -24,6 +24,8 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.esotericsoftware.kryo.io.Input;
 import com.esotericsoftware.kryo.io.Output;
 import com.esotericsoftware.kryo.serializers.MapSerializer;
+import com.esotericsoftware.kryo.util.IntArray;
+import com.esotericsoftware.kryo.util.MapReferenceResolver;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -174,6 +176,87 @@ class ReferenceTest extends KryoTestCase {
 		Wrapper (String value) {
 			this.value = value;
 		}
+	}
+
+	/** A serializer returning null must not leave its reference ID on the stack, otherwise the ID is later taken by an enclosing
+	 * object and a back reference to the null value resolves to that enclosing object. */
+	@Test
+	void testReferenceToObjectReadAsNull () {
+		kryo.setReferences(true);
+		assertReferenceToObjectReadAsNull();
+	}
+
+	/** A back reference to a value read as null must only look up an ID that was passed to
+	 * {@link ReferenceResolver#setReadObject(int, Object)}, as {@link ReferenceResolver#getReadObject(Class, int)} documents. */
+	@Test
+	void testReferenceToObjectReadAsNullIsSetInResolver () {
+		kryo = new Kryo(new SetIdsOnlyReferenceResolver());
+		assertReferenceToObjectReadAsNull();
+	}
+
+	private void assertReferenceToObjectReadAsNull () {
+		kryo.register(Outer.class);
+		kryo.register(Inner.class);
+		kryo.register(Placeholder.class, new PlaceholderSerializer());
+
+		Outer outer = new Outer();
+		outer.inner = new Inner();
+		outer.inner.value = Placeholder.INSTANCE;
+		outer.value = Placeholder.INSTANCE; // Written as a reference to the first occurrence.
+
+		Outer read = writeAndRead(outer, Outer.class);
+		assertNotNull(read.inner);
+		assertNull(read.inner.value);
+		assertNull(read.value); // Was read.inner.
+	}
+
+	private <T> T writeAndRead (T object, Class<T> type) {
+		Output output = new Output(512, -1);
+		kryo.writeObject(output, object);
+		return kryo.readObject(new Input(output.getBuffer(), 0, output.position()), type);
+	}
+
+	/** Has a serializer that writes nothing and reads null, eg for a placeholder that should not survive serialization. */
+	public static final class Placeholder {
+		static final Placeholder INSTANCE = new Placeholder();
+	}
+
+	static class PlaceholderSerializer extends Serializer<Placeholder> {
+		public void write (Kryo kryo, Output output, Placeholder object) {
+		}
+
+		public Placeholder read (Kryo kryo, Input input, Class<? extends Placeholder> type) {
+			return null;
+		}
+	}
+
+	/** Fails when an ID is looked up that was never passed to {@link #setReadObject(int, Object)}. */
+	static class SetIdsOnlyReferenceResolver extends MapReferenceResolver {
+		private final IntArray setIds = new IntArray();
+
+		public void setReadObject (int id, Object object) {
+			setIds.add(id);
+			super.setReadObject(id, object);
+		}
+
+		public Object getReadObject (Class type, int id) {
+			if (!setIds.contains(id)) throw new IllegalStateException("Read object was not set for ID: " + id);
+			return super.getReadObject(type, id);
+		}
+
+		public void reset () {
+			setIds.clear();
+			super.reset();
+		}
+	}
+
+	public static class Inner {
+		public Object value;
+	}
+
+	public static class Outer {
+		public Inner inner; // Fields are sorted by name, so this is read before value.
+		public Object value;
 	}
 
 	public static class ArrayListHolder {
