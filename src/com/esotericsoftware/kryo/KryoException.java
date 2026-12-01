@@ -59,13 +59,13 @@ public class KryoException extends RuntimeException {
 		trace.append(info);
 	}
 
-	/** Adds a field or property and the class it belongs to, like {@link #addTrace(String)} with {@code name + " (" + className
-	 * + ")"}, but without a string concatenation. Use it in exception handlers that can run while a {@link StackOverflowError}
-	 * unwinds: linking a string concatenation for the first time can fail there, and the call site then throws a
-	 * {@link BootstrapMethodError} for the life of the JVM. */
-	public void addTrace (String name, String className) {
+	/** Adds a field or property and the class it belongs to, like {@link #addTrace(String)} with
+	 * {@code name + " (" + type.getName() + ")"}, but without a string concatenation. Use it in exception handlers that can run
+	 * while a {@link StackOverflowError} unwinds: linking a string concatenation for the first time can fail there, and the call
+	 * site then throws a {@link BootstrapMethodError} for the life of the JVM. */
+	public void addTrace (String name, Class type) {
 		if (name == null) throw new IllegalArgumentException("name cannot be null.");
 		if (trace == null) trace = new StringBuilder(512);
-		trace.append('\n').append(name).append(" (").append(className).append(')');
+		trace.append('\n').append(name).append(" (").append(type == null ? "null" : type.getName()).append(')');
 	}
 }

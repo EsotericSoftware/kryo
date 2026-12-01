@@ -65,11 +65,11 @@ class UnsafeField extends ReflectField {
 		try {
 			unsafe.putObject(copy, offset, fieldSerializer.kryo.copy(unsafe.getObject(original, offset)));
 		} catch (KryoException ex) {
-			ex.addTrace(name, fieldSerializer.type.getName());
+			ex.addTrace(name, fieldSerializer.type);
 			throw ex;
 		} catch (Throwable t) {
 			KryoException ex = new KryoException(t);
-			ex.addTrace(name, fieldSerializer.type.getName());
+			ex.addTrace(name, fieldSerializer.type);
 			throw ex;
 		}
 	}

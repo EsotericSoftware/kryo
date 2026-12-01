@@ -100,12 +100,12 @@ class ReflectField extends CachedField {
 				}
 			}
 		} catch (KryoException ex) {
-			ex.addTrace(name, object.getClass().getName());
+			ex.addTrace(name, object.getClass());
 			throw ex;
 		} catch (Throwable t) {
 			if (isStackOverflow(t)) throw stackOverflow(kryo, value, t);
 			KryoException ex = new KryoException(t);
-			ex.addTrace(name, object.getClass().getName());
+			ex.addTrace(name, object.getClass());
 			throw ex;
 		} finally {
 			// Pop in a finally so an exception thrown by the nested write does not leave the generics stack unbalanced.
@@ -133,12 +133,12 @@ class ReflectField extends CachedField {
 			}
 			kryo.writeObject(output, value, serializer);
 		} catch (KryoException ex) {
-			ex.addTrace(name, object.getClass().getName());
+			ex.addTrace(name, object.getClass());
 			throw ex;
 		} catch (Throwable t) {
 			if (isStackOverflow(t)) throw stackOverflow(kryo, value, t);
 			KryoException ex = new KryoException(t);
-			ex.addTrace(name, object.getClass().getName());
+			ex.addTrace(name, object.getClass());
 			throw ex;
 		} finally {
 			if (pushed) kryo.getGenerics().popGenericType();
@@ -169,11 +169,11 @@ class ReflectField extends CachedField {
 			}
 			return kryo.readObject(input, valueClass, serializer);
 		} catch (KryoException ex) {
-			ex.addTrace(name, fieldSerializer.type.getName());
+			ex.addTrace(name, fieldSerializer.type);
 			throw ex;
 		} catch (Throwable t) {
 			KryoException ex = new KryoException(t);
-			ex.addTrace(name, fieldSerializer.type.getName());
+			ex.addTrace(name, fieldSerializer.type);
 			throw ex;
 		} finally {
 			if (pushed) kryo.getGenerics().popGenericType();
@@ -211,7 +211,7 @@ class ReflectField extends CachedField {
 			throw accessError(field, ex);
 		} catch (Throwable t) {
 			KryoException ex = new KryoException(t);
-			ex.addTrace(name, fieldSerializer.type.getName());
+			ex.addTrace(name, fieldSerializer.type);
 			throw ex;
 		}
 	}
@@ -245,11 +245,11 @@ class ReflectField extends CachedField {
 			}
 			return value;
 		} catch (KryoException ex) {
-			ex.addTrace(name, fieldSerializer.type.getName());
+			ex.addTrace(name, fieldSerializer.type);
 			throw ex;
 		} catch (Throwable t) {
 			KryoException ex = new KryoException(t);
-			ex.addTrace(name, fieldSerializer.type.getName());
+			ex.addTrace(name, fieldSerializer.type);
 			throw ex;
 		} finally {
 			// Pop in a finally so an exception thrown by the nested read does not leave the generics stack unbalanced.
@@ -275,11 +275,11 @@ class ReflectField extends CachedField {
 		} catch (IllegalAccessException ex) {
 			throw accessError(field, ex);
 		} catch (KryoException ex) {
-			ex.addTrace(name, fieldSerializer.type.getName());
+			ex.addTrace(name, fieldSerializer.type);
 			throw ex;
 		} catch (Throwable t) {
 			KryoException ex = new KryoException(t);
-			ex.addTrace(name, fieldSerializer.type.getName());
+			ex.addTrace(name, fieldSerializer.type);
 			throw ex;
 		}
 	}

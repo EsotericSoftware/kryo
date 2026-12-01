@@ -233,10 +233,10 @@ public class Util {
 		if (type == null) return "null";
 		if (type.isArray()) {
 			Class elementClass = getElementClass(type);
-			StringBuilder buffer = new StringBuilder(64).append(className(elementClass));
+			StringBuilder buffer = new StringBuilder(16);
 			for (int i = 0, n = getDimensionCount(type); i < n; i++)
 				buffer.append("[]");
-			return buffer.toString(); // No string concatenation, it's used for the trace of a stack overflow.
+			return className(elementClass) + buffer;
 		}
 		if (type.isPrimitive() || type == Object.class || type == Boolean.class || type == Byte.class || type == Character.class
 			|| type == Short.class || type == Integer.class || type == Long.class || type == Float.class || type == Double.class
