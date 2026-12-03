@@ -1113,12 +1113,17 @@ public class DefaultSerializers {
 		}
 
 		public AtomicReference read (Kryo kryo, Input input, Class<? extends AtomicReference> type) {
-			final Object value = kryo.readClassAndObject(input);
-			return new AtomicReference(value);
+			AtomicReference object = new AtomicReference();
+			kryo.reference(object);
+			object.set(kryo.readClassAndObject(input));
+			return object;
 		}
 
 		public AtomicReference copy (Kryo kryo, AtomicReference original) {
-			return new AtomicReference<>(kryo.copy(original.get()));
+			AtomicReference copy = new AtomicReference<>();
+			kryo.reference(copy);
+			copy.set(kryo.copy(original.get()));
+			return copy;
 		}
 	}
 }
