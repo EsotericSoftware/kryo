@@ -29,12 +29,35 @@ import com.esotericsoftware.kryo.io.Input;
 import com.esotericsoftware.kryo.io.Output;
 import com.esotericsoftware.kryo.serializers.DefaultArraySerializers.ObjectArraySerializer;
 
+import java.io.ByteArrayInputStream;
+
 import org.junit.jupiter.api.Test;
 
 /** @author Nathan Sweet */
 class ArraySerializerTest extends KryoTestCase {
 	{
 		supportsCopy = true;
+	}
+
+	// A corrupt negative length is rejected before it is decremented. Integer.MIN_VALUE wrapped to Integer.MAX_VALUE, so a few
+	// bytes asked for an array of Integer.MAX_VALUE elements, also with a buffer backed input, which Object[] doesn't check the
+	// length against the bytes remaining.
+	@Test
+	void testNegativeLength () {
+		kryo.register(boolean[].class);
+		kryo.register(String[].class);
+		kryo.register(Object[].class);
+		for (int length : new int[] {-1, Integer.MIN_VALUE}) { // Length + 1.
+			Output output = new Output(16);
+			output.writeVarInt(length, true);
+			byte[] bytes = output.toBytes();
+			for (Class type : new Class[] {boolean[].class, String[].class, Object[].class}) {
+				for (Input input : new Input[] {new Input(bytes), new Input(new ByteArrayInputStream(bytes))}) {
+					KryoException ex = assertThrows(KryoException.class, () -> kryo.readObject(input, type));
+					assertTrue(ex.getMessage().startsWith("Declared size is negative: " + (length - 1L)), ex.getMessage());
+				}
+			}
+		}
 	}
 
 	@Test

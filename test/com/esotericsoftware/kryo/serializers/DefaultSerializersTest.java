@@ -29,6 +29,7 @@ import com.esotericsoftware.kryo.io.Output;
 import com.esotericsoftware.kryo.util.DefaultInstantiatorStrategy;
 import com.esotericsoftware.kryo.serializers.DefaultSerializers.KeySetViewSerializer;
 
+import java.io.ByteArrayInputStream;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.net.URI;
@@ -63,6 +64,25 @@ import org.objenesis.strategy.StdInstantiatorStrategy;
 class DefaultSerializersTest extends KryoTestCase {
 	{
 		supportsCopy = true;
+	}
+
+	// A corrupt negative byte count is rejected before it is decremented, where Integer.MIN_VALUE wrapped to Integer.MAX_VALUE
+	// and reading the unscaled value asked for a byte[] of Integer.MAX_VALUE.
+	@Test
+	void testNegativeBigNumberLength () {
+		kryo.register(BigInteger.class);
+		kryo.register(BigDecimal.class);
+		for (int length : new int[] {-1, Integer.MIN_VALUE}) { // Byte count + 1.
+			Output output = new Output(16);
+			output.writeVarInt(length, true);
+			byte[] bytes = output.toBytes();
+			for (Class type : new Class[] {BigInteger.class, BigDecimal.class}) {
+				for (Input input : new Input[] {new Input(bytes), new Input(new ByteArrayInputStream(bytes))}) {
+					KryoException ex = assertThrows(KryoException.class, () -> kryo.readObject(input, type));
+					assertTrue(ex.getMessage().startsWith("Declared size is negative: " + (length - 1L)), ex.getMessage());
+				}
+			}
+		}
 	}
 
 	@Test
