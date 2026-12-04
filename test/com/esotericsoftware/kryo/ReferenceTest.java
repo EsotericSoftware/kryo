@@ -23,14 +23,18 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import com.esotericsoftware.kryo.io.Input;
 import com.esotericsoftware.kryo.io.Output;
+import com.esotericsoftware.kryo.serializers.DefaultSerializers.AtomicReferenceSerializer;
 import com.esotericsoftware.kryo.serializers.MapSerializer;
 import com.esotericsoftware.kryo.util.IntArray;
 import com.esotericsoftware.kryo.util.MapReferenceResolver;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.Test;
 
@@ -235,6 +239,51 @@ class ReferenceTest extends KryoTestCase {
 		Output output = new Output(512, -1);
 		kryo.writeObject(output, object);
 		return kryo.readObject(new Input(output.getBuffer(), 0, output.position()), type);
+	}
+
+	/** A serializer that reads the objects it contains must reference its own object first, else a reference in the data back to
+	 * it is read before the resolver knows it and resolves to null. */
+	@Test
+	void testReferenceToContainerReadBeforeIt () {
+		kryo.setReferences(true);
+		kryo.register(AtomicReference.class, new AtomicReferenceSerializer());
+		kryo.register(Holder.class);
+
+		AtomicReference<Object> reference = new AtomicReference<>();
+		Holder holder = new Holder();
+		holder.reference = reference;
+		reference.set(holder);
+
+		AtomicReference read = writeAndRead(reference, AtomicReference.class);
+		assertSame(read, ((Holder)read.get()).reference);
+	}
+
+	/** A serializer that copies the objects it contains must reference its copy first, else a cycle back to it is copied again
+	 * and the copies no longer share the object the originals shared. */
+	@Test
+	void testCopyOfContainerInCycle () {
+		kryo.register(AtomicReference.class, new AtomicReferenceSerializer());
+		kryo.register(HashMap.class);
+		kryo.register(Holder.class);
+
+		AtomicReference<Object> reference = new AtomicReference<>();
+		Holder referenceHolder = new Holder();
+		referenceHolder.reference = reference;
+		reference.set(referenceHolder);
+		AtomicReference referenceCopy = kryo.copy(reference);
+		assertSame(referenceCopy, ((Holder)referenceCopy.get()).reference);
+
+		Map<String, Object> map = new HashMap<>();
+		Holder mapHolder = new Holder();
+		mapHolder.map = map;
+		map.put("holder", mapHolder);
+		Map mapCopy = kryo.copy(map);
+		assertSame(mapCopy, ((Holder)mapCopy.get("holder")).map);
+	}
+
+	public static class Holder {
+		public Map map;
+		public AtomicReference reference;
 	}
 
 	/** Has a serializer that writes nothing and reads null, eg for a placeholder that should not survive serialization. */
