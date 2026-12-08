@@ -41,9 +41,13 @@ class ArraySerializerTest extends KryoTestCase {
 
 	// A corrupt negative length is rejected before it is decremented. Integer.MIN_VALUE wrapped to Integer.MAX_VALUE, so a few
 	// bytes asked for an array of Integer.MAX_VALUE elements, also with a buffer backed input, which Object[] doesn't check the
-	// length against the bytes remaining.
+	// length against the bytes remaining. byte[], int[] and long[] read elements that can be a single byte, so the wrapped length
+	// passed the bytes per element check that rejects it for the wider primitive arrays.
 	@Test
 	void testNegativeLength () {
+		kryo.register(byte[].class);
+		kryo.register(int[].class);
+		kryo.register(long[].class);
 		kryo.register(boolean[].class);
 		kryo.register(String[].class);
 		kryo.register(Object[].class);
@@ -51,7 +55,8 @@ class ArraySerializerTest extends KryoTestCase {
 			Output output = new Output(16);
 			output.writeVarInt(length, true);
 			byte[] bytes = output.toBytes();
-			for (Class type : new Class[] {boolean[].class, String[].class, Object[].class}) {
+			for (Class type : new Class[] {byte[].class, int[].class, long[].class, boolean[].class, String[].class,
+				Object[].class}) {
 				for (Input input : new Input[] {new Input(bytes), new Input(new ByteArrayInputStream(bytes))}) {
 					KryoException ex = assertThrows(KryoException.class, () -> kryo.readObject(input, type));
 					assertTrue(ex.getMessage().startsWith("Declared size is negative: " + (length - 1L)), ex.getMessage());

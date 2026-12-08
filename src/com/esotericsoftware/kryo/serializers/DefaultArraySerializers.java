@@ -51,6 +51,7 @@ public class DefaultArraySerializers {
 		public byte[] read (Kryo kryo, Input input, Class type) {
 			int length = input.readVarInt(true);
 			if (length == NULL) return null;
+			if (length < 0) throw new KryoException("Declared size is negative: " + (length - 1L));
 			return input.readBytes(length - 1);
 		}
 
@@ -78,6 +79,7 @@ public class DefaultArraySerializers {
 		public int[] read (Kryo kryo, Input input, Class type) {
 			int length = input.readVarInt(true);
 			if (length == NULL) return null;
+			if (length < 0) throw new KryoException("Declared size is negative: " + (length - 1L));
 			return input.readInts(length - 1, false);
 		}
 
@@ -132,6 +134,7 @@ public class DefaultArraySerializers {
 		public long[] read (Kryo kryo, Input input, Class type) {
 			int length = input.readVarInt(true);
 			if (length == NULL) return null;
+			if (length < 0) throw new KryoException("Declared size is negative: " + (length - 1L));
 			return input.readLongs(length - 1, false);
 		}
 
