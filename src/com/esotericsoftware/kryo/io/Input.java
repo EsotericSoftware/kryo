@@ -844,6 +844,7 @@ public class Input extends InputStream implements Poolable {
 		case 1:
 			return "";
 		}
+		if (charCount < 0) throw new KryoException("Declared size is negative: " + (charCount - 1L));
 		charCount--;
 		readUtf8Chars(charCount);
 		return new String(chars, 0, charCount);
@@ -863,6 +864,7 @@ public class Input extends InputStream implements Poolable {
 		case 1:
 			return new StringBuilder(0);
 		}
+		if (charCount < 0) throw new KryoException("Declared size is negative: " + (charCount - 1L));
 		charCount--;
 		readUtf8Chars(charCount);
 		StringBuilder builder = new StringBuilder(charCount);

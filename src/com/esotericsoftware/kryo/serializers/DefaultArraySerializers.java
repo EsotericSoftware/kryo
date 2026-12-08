@@ -22,6 +22,7 @@ package com.esotericsoftware.kryo.serializers;
 import static com.esotericsoftware.kryo.Kryo.*;
 
 import com.esotericsoftware.kryo.Kryo;
+import com.esotericsoftware.kryo.KryoException;
 import com.esotericsoftware.kryo.Serializer;
 import com.esotericsoftware.kryo.io.Input;
 import com.esotericsoftware.kryo.io.Output;
@@ -50,6 +51,7 @@ public class DefaultArraySerializers {
 		public byte[] read (Kryo kryo, Input input, Class type) {
 			int length = input.readVarInt(true);
 			if (length == NULL) return null;
+			if (length < 0) throw new KryoException("Declared size is negative: " + (length - 1L));
 			return input.readBytes(length - 1);
 		}
 
@@ -77,6 +79,7 @@ public class DefaultArraySerializers {
 		public int[] read (Kryo kryo, Input input, Class type) {
 			int length = input.readVarInt(true);
 			if (length == NULL) return null;
+			if (length < 0) throw new KryoException("Declared size is negative: " + (length - 1L));
 			return input.readInts(length - 1, false);
 		}
 
@@ -131,6 +134,7 @@ public class DefaultArraySerializers {
 		public long[] read (Kryo kryo, Input input, Class type) {
 			int length = input.readVarInt(true);
 			if (length == NULL) return null;
+			if (length < 0) throw new KryoException("Declared size is negative: " + (length - 1L));
 			return input.readLongs(length - 1, false);
 		}
 
@@ -240,6 +244,7 @@ public class DefaultArraySerializers {
 		public boolean[] read (Kryo kryo, Input input, Class type) {
 			int length = input.readVarInt(true);
 			if (length == NULL) return null;
+			if (length < 0) throw new KryoException("Declared size is negative: " + (length - 1L));
 			boolean[] array = new boolean[input.validateArrayLength(--length)];
 			for (int i = 0; i < length; i++)
 				array[i] = input.readBoolean();
@@ -277,6 +282,7 @@ public class DefaultArraySerializers {
 		public String[] read (Kryo kryo, Input input, Class type) {
 			int length = input.readVarInt(true);
 			if (length == NULL) return null;
+			if (length < 0) throw new KryoException("Declared size is negative: " + (length - 1L));
 			String[] array = new String[input.validateArrayLength(--length)];
 			if (kryo.getReferences() && kryo.getReferenceResolver().useReferences(String.class)) {
 				Serializer serializer = kryo.getSerializer(String.class);
@@ -338,6 +344,7 @@ public class DefaultArraySerializers {
 		public Object[] read (Kryo kryo, Input input, Class type) {
 			int n = input.readVarInt(true);
 			if (n == NULL) return null;
+			if (n < 0) throw new KryoException("Declared size is negative: " + (n - 1L));
 			n--;
 			// Only maxArraySize is checked: an element can take 0 bytes, eg an object without fields, or with a serializer that
 			// accepts null and writes nothing.
