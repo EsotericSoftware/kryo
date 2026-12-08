@@ -98,6 +98,8 @@ public class UnsafeByteBufferOutput extends ByteBufferOutput {
 
 	public void setBuffer (ByteBuffer buffer, int maxBufferSize) {
 		if (buffer == null || !buffer.isDirect()) throw new IllegalArgumentException("buffer must be direct.");
+		// Unsafe writes to the buffer's memory directly, so it doesn't throw ReadOnlyBufferException like ByteBuffer.put.
+		if (buffer.isReadOnly()) throw new IllegalArgumentException("buffer cannot be read-only.");
 		if (buffer != byteBuffer) {
 			if (ownsBuffer) UnsafeUtil.dispose(byteBuffer);
 			ownsBuffer = false;

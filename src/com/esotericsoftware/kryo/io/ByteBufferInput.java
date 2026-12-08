@@ -725,6 +725,7 @@ public class ByteBufferInput extends Input {
 		case 1:
 			return "";
 		}
+		if (charCount < 0) throw new KryoException("Declared size is negative: " + (charCount - 1L));
 		charCount--;
 		// If the chars are in the buffer and all ASCII, the string is the bytes.
 		if (limit - position >= charCount) {
@@ -755,6 +756,7 @@ public class ByteBufferInput extends Input {
 		case 1:
 			return new StringBuilder("");
 		}
+		if (charCount < 0) throw new KryoException("Declared size is negative: " + (charCount - 1L));
 		charCount--;
 		readUtf8Chars(charCount);
 		StringBuilder builder = new StringBuilder(charCount);

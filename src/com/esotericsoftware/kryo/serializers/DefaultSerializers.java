@@ -224,6 +224,7 @@ public class DefaultSerializers {
 		public BigInteger read (Kryo kryo, Input input, Class<? extends BigInteger> type) {
 			int length = input.readVarInt(true);
 			if (length == NULL) return null;
+			if (length < 0) throw new KryoException("Declared size is negative: " + (length - 1L));
 			byte[] bytes = input.readBytes(length - 1);
 			if (type != BigInteger.class && type != null) {
 				// Use reflection for subclasses.
@@ -320,6 +321,7 @@ public class DefaultSerializers {
 
 			int length = input.readVarInt(true);
 			if (length == NULL) return null;
+			if (length < 0) throw new KryoException("Declared size is negative: " + (length - 1L));
 			length--;
 
 			if (length > 8) {
