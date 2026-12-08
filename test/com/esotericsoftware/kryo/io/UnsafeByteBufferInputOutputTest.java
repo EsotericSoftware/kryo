@@ -48,6 +48,14 @@ class UnsafeByteBufferInputOutputTest {
 	}
 
 	@Test
+	void testReadOnlyOutputBuffer () {
+		ByteBuffer buffer = ByteBuffer.allocateDirect(8);
+		UnsafeByteBufferOutput output = new UnsafeByteBufferOutput();
+		assertThrows(IllegalArgumentException.class, () -> output.setBuffer(buffer.asReadOnlyBuffer()));
+		assertThrows(IllegalArgumentException.class, () -> output.setBuffer(buffer.asReadOnlyBuffer(), -1));
+	}
+
+	@Test
 	void testByteArrayOffsetAndCount () {
 		// Only the count bytes at the offset are read, like Input(byte[], int, int).
 		byte[] bytes = {1, 2, 3, 4, 5, 6, 7, 8};
