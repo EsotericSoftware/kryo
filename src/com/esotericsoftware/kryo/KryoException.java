@@ -22,7 +22,7 @@ package com.esotericsoftware.kryo;
 /** General Kryo RuntimeException.
  * @author Nathan Sweet */
 public class KryoException extends RuntimeException {
-	private StringBuffer trace;
+	private StringBuilder trace;
 
 	public KryoException () {
 		super();
@@ -42,7 +42,7 @@ public class KryoException extends RuntimeException {
 
 	public String getMessage () {
 		if (trace == null) return super.getMessage();
-		StringBuffer buffer = new StringBuffer(512);
+		StringBuilder buffer = new StringBuilder(512);
 		buffer.append(super.getMessage());
 		if (buffer.length() > 0) buffer.append('\n');
 		buffer.append("Serialization trace:");
@@ -54,8 +54,18 @@ public class KryoException extends RuntimeException {
 	 * {@link Serializer Serializers} can catch {@link KryoException}, add trace information, and rethrow the exception. */
 	public void addTrace (String info) {
 		if (info == null) throw new IllegalArgumentException("info cannot be null.");
-		if (trace == null) trace = new StringBuffer(512);
+		if (trace == null) trace = new StringBuilder(512);
 		trace.append('\n');
 		trace.append(info);
+	}
+
+	/** Adds a field or property and the class it belongs to, like {@link #addTrace(String)} with
+	 * {@code name + " (" + type.getName() + ")"}, but without a string concatenation. Use it in exception handlers that can run
+	 * while a {@link StackOverflowError} unwinds: linking a string concatenation for the first time can fail there, and the call
+	 * site then throws a {@link BootstrapMethodError} for the life of the JVM. */
+	public void addTrace (String name, Class type) {
+		if (name == null) throw new IllegalArgumentException("name cannot be null.");
+		if (trace == null) trace = new StringBuilder(512);
+		trace.append('\n').append(name).append(" (").append(type == null ? "null" : type.getName()).append(')');
 	}
 }

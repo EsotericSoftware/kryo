@@ -1033,9 +1033,8 @@ public class Kryo {
 	 * @param stackSize The size of readReferenceIds after the id was reserved.
 	 * @param id The reserved id, or NO_REF. */
 	private void reference (int stackSize, int id, Object object) {
-		if (stackSize == readReferenceIds.size)
-			reference(object);
-		else if (id != NO_REF) referenceResolver.setReadObject(id, object);
+		if (stackSize == readReferenceIds.size) readReferenceIds.pop(); // Also when null, else an enclosing object takes the id.
+		if (id != NO_REF) referenceResolver.setReadObject(id, object);
 	}
 
 	/** Maps the original to the copy a serializer returned, unless the serializer referenced that copy: if it referenced another

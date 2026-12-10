@@ -301,7 +301,10 @@ class CachedFields implements Comparator<CachedField> {
 	 * {@link Bind} or {@link NotNull}, which only the fields for objects apply, except with {@link Format#KRYO5}: Kryo 5 ignored
 	 * them for String fields with Unsafe and ReflectASM. Kryo remembers the decision for strings, so it can't change afterward. */
 	private boolean isStringField (Field field, Class fieldClass) {
-		if (fieldClass != String.class || serializer.kryo.usesStringReferences()) return false;
+		// The field type is checked too, because a type variable can be resolved to String for a field that can't hold a String and
+		// StringUnsafeField stores without a type check.
+		if (fieldClass != String.class || !field.getType().isAssignableFrom(String.class) || serializer.kryo.usesStringReferences())
+			return false;
 		return serializer.kryo.getFormat() == Format.KRYO5
 			|| !field.isAnnotationPresent(Bind.class) && !field.isAnnotationPresent(NotNull.class);
 	}

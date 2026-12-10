@@ -267,6 +267,67 @@ class InputOutputTest extends KryoTestCase {
 	}
 
 	@Test
+	void testMalformedUtf8String () throws IOException {
+		String previous = "previous \u00e9 string";
+		// Declares 9 chars, followed by UTF8 continuation bytes with no lead byte.
+		Output output = new Output(64);
+		output.writeString(previous);
+		output.writeVarIntFlag(true, 9 + 1, true);
+		for (int i = 0; i < 9; i++)
+			output.writeByte(0x80 | i);
+		output.flush();
+		byte[] continuation = output.toBytes();
+
+		// Declares 2 chars, followed by a 4 byte UTF8 lead byte.
+		output.reset();
+		output.writeString(previous);
+		output.writeVarIntFlag(true, 2 + 1, true);
+		output.writeByte(0xF0);
+		output.writeByte(0x9F);
+		output.flush();
+		byte[] lead = output.toBytes();
+
+		for (byte[] bytes : new byte[][] {continuation, lead}) {
+			Input input = new Input(bytes);
+			assertEquals(previous, input.readString());
+			assertThrows(KryoException.class, () -> input.readString());
+
+			ByteBufferInput byteBufferInput = new ByteBufferInput(bytes);
+			assertEquals(previous, byteBufferInput.readString());
+			assertThrows(KryoException.class, () -> byteBufferInput.readString());
+		}
+	}
+
+	// A corrupt negative char count is rejected before it is decremented. Integer.MIN_VALUE wrapped to Integer.MAX_VALUE, so five
+	// bytes asked for a char[] of Integer.MAX_VALUE, and a smaller negative count reached new String and new StringBuilder.
+	@Test
+	void testNegativeStringLength () {
+		for (int charCount : new int[] {-1, Integer.MIN_VALUE}) { // Char count + 1.
+			Output output = new Output(16);
+			output.writeVarIntFlag(true, charCount, true); // Bit 8 of the first byte marks the string as UTF8, not ASCII.
+			output.writeByte('x'); // A char, so the readers reach the string instead of running out of bytes first.
+			byte[] bytes = output.toBytes();
+			String message = "Declared size is negative: " + (charCount - 1L);
+			for (boolean builder : new boolean[] {false, true}) {
+				assertNegativeStringLength(new Input(bytes), builder, message);
+				assertNegativeStringLength(new Input(new ByteArrayInputStream(bytes)), builder, message);
+				assertNegativeStringLength(new ByteBufferInput(bytes), builder, message);
+				assertNegativeStringLength(new ByteBufferInput(new ByteArrayInputStream(bytes)), builder, message);
+			}
+		}
+	}
+
+	private void assertNegativeStringLength (Input input, boolean builder, String message) {
+		KryoException ex = assertThrows(KryoException.class, () -> {
+			if (builder)
+				input.readStringBuilder();
+			else
+				input.readString();
+		});
+		assertTrue(ex.getMessage().startsWith(message), ex.getMessage());
+	}
+
+	@Test
 	void testMaxArraySize () throws IOException {
 		Input stream = new Input(new ByteArrayInputStream(new byte[16]));
 		stream.setMaxArraySize(1024);

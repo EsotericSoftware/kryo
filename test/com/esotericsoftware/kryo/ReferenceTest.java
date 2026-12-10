@@ -23,12 +23,18 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import com.esotericsoftware.kryo.io.Input;
 import com.esotericsoftware.kryo.io.Output;
+import com.esotericsoftware.kryo.serializers.DefaultSerializers.AtomicReferenceSerializer;
 import com.esotericsoftware.kryo.serializers.MapSerializer;
+import com.esotericsoftware.kryo.util.IntArray;
+import com.esotericsoftware.kryo.util.MapReferenceResolver;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.Test;
 
@@ -112,6 +118,27 @@ class ReferenceTest extends KryoTestCase {
 		fail("Exception was expected");
 	}
 
+	// A serializer that throws leaves the reference ID reserved for its object on the stack, and reset doesn't clear the stack, so
+	// every failed read by a reused Kryo, eg from a pool, adds to it.
+	@Test
+	void testReferenceIdsAfterFailedRead () {
+		kryo.setReferences(true);
+		kryo.register(Ordering.class, new FailingSerializer());
+		for (int i = 0; i < 3; i++)
+			assertThrows(KryoException.class, () -> kryo.readObject(new Input(new byte[] {Kryo.NOT_NULL}), Ordering.class));
+		// The ID reserved next is the only one on the stack.
+		assertEquals(1, kryo.readReferenceOrNull(new Input(new byte[] {Kryo.NOT_NULL}), Ordering.class, false));
+	}
+
+	static class FailingSerializer extends Serializer<Ordering> {
+		public void write (Kryo kryo, Output output, Ordering object) {
+		}
+
+		public Ordering read (Kryo kryo, Input input, Class<? extends Ordering> type) {
+			throw new KryoException("Read failed.");
+		}
+	}
+
 	// A serializer that references a provisional object and returns another one, like the serializers for immutable collections:
 	// later references resolve to the returned object, reading and copying.
 	@Test
@@ -174,6 +201,132 @@ class ReferenceTest extends KryoTestCase {
 		Wrapper (String value) {
 			this.value = value;
 		}
+	}
+
+	/** A serializer returning null must not leave its reference ID on the stack, otherwise the ID is later taken by an enclosing
+	 * object and a back reference to the null value resolves to that enclosing object. */
+	@Test
+	void testReferenceToObjectReadAsNull () {
+		kryo.setReferences(true);
+		assertReferenceToObjectReadAsNull();
+	}
+
+	/** A back reference to a value read as null must only look up an ID that was passed to
+	 * {@link ReferenceResolver#setReadObject(int, Object)}, as {@link ReferenceResolver#getReadObject(Class, int)} documents. */
+	@Test
+	void testReferenceToObjectReadAsNullIsSetInResolver () {
+		kryo = new Kryo(new SetIdsOnlyReferenceResolver());
+		assertReferenceToObjectReadAsNull();
+	}
+
+	private void assertReferenceToObjectReadAsNull () {
+		kryo.register(Outer.class);
+		kryo.register(Inner.class);
+		kryo.register(Placeholder.class, new PlaceholderSerializer());
+
+		Outer outer = new Outer();
+		outer.inner = new Inner();
+		outer.inner.value = Placeholder.INSTANCE;
+		outer.value = Placeholder.INSTANCE; // Written as a reference to the first occurrence.
+
+		Outer read = writeAndRead(outer, Outer.class);
+		assertNotNull(read.inner);
+		assertNull(read.inner.value);
+		assertNull(read.value); // Was read.inner.
+	}
+
+	private <T> T writeAndRead (T object, Class<T> type) {
+		Output output = new Output(512, -1);
+		kryo.writeObject(output, object);
+		return kryo.readObject(new Input(output.getBuffer(), 0, output.position()), type);
+	}
+
+	/** A serializer that reads the objects it contains must reference its own object first, else a reference in the data back to
+	 * it is read before the resolver knows it and resolves to null. */
+	@Test
+	void testReferenceToContainerReadBeforeIt () {
+		kryo.setReferences(true);
+		kryo.register(AtomicReference.class, new AtomicReferenceSerializer());
+		kryo.register(Holder.class);
+
+		AtomicReference<Object> reference = new AtomicReference<>();
+		Holder holder = new Holder();
+		holder.reference = reference;
+		reference.set(holder);
+
+		AtomicReference read = writeAndRead(reference, AtomicReference.class);
+		assertSame(read, ((Holder)read.get()).reference);
+	}
+
+	/** A serializer that copies the objects it contains must reference its copy first, else a cycle back to it is copied again
+	 * and the copies no longer share the object the originals shared. */
+	@Test
+	void testCopyOfContainerInCycle () {
+		kryo.register(AtomicReference.class, new AtomicReferenceSerializer());
+		kryo.register(HashMap.class);
+		kryo.register(Holder.class);
+
+		AtomicReference<Object> reference = new AtomicReference<>();
+		Holder referenceHolder = new Holder();
+		referenceHolder.reference = reference;
+		reference.set(referenceHolder);
+		AtomicReference referenceCopy = kryo.copy(reference);
+		assertSame(referenceCopy, ((Holder)referenceCopy.get()).reference);
+
+		Map<String, Object> map = new HashMap<>();
+		Holder mapHolder = new Holder();
+		mapHolder.map = map;
+		map.put("holder", mapHolder);
+		Map mapCopy = kryo.copy(map);
+		assertSame(mapCopy, ((Holder)mapCopy.get("holder")).map);
+	}
+
+	public static class Holder {
+		public Map map;
+		public AtomicReference reference;
+	}
+
+	/** Has a serializer that writes nothing and reads null, eg for a placeholder that should not survive serialization. */
+	public static final class Placeholder {
+		static final Placeholder INSTANCE = new Placeholder();
+	}
+
+	static class PlaceholderSerializer extends Serializer<Placeholder> {
+		public void write (Kryo kryo, Output output, Placeholder object) {
+		}
+
+		public Placeholder read (Kryo kryo, Input input, Class<? extends Placeholder> type) {
+			return null;
+		}
+	}
+
+	/** Fails when an ID is looked up that was never passed to {@link #setReadObject(int, Object)}. */
+	static class SetIdsOnlyReferenceResolver extends MapReferenceResolver {
+		private final IntArray setIds = new IntArray();
+
+		public void setReadObject (int id, Object object) {
+			setIds.add(id);
+			super.setReadObject(id, object);
+		}
+
+		public Object getReadObject (Class type, int id) {
+			if (!setIds.contains(id)) throw new IllegalStateException("Read object was not set for ID: " + id);
+			return super.getReadObject(type, id);
+		}
+
+		public void reset () {
+			setIds.clear();
+			super.reset();
+		}
+	}
+
+	public static class Inner {
+		public Object value;
+	}
+
+	public static class Outer {
+		public Inner inner; // Fields are sorted by name, so this is read before value.
+		public Object value;
 	}
 
 	public static class ArrayListHolder {

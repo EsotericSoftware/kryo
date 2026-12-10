@@ -1293,6 +1293,8 @@ Setting | Description | Default value
 
 TaggedFieldSerializer also inherits all the settings of FieldSerializer.
 
+When `readUnknownTagData` is true and `chunkedEncoding` is false, removing an `int` or `long` field has the same limitation as with [CompatibleFieldSerializer](#compatiblefieldserializer).
+
 ### CompatibleFieldSerializer
 
 CompatibleFieldSerializer extends FieldSerializer to provide both forward and backward compatibility. This means fields can be added or removed without invalidating previously serialized bytes. Renaming or changing the type of a field is not supported. Like FieldSerializer, it can serialize most classes without needing annotations.
@@ -1307,6 +1309,8 @@ Setting | Description | Default value
 `chunkedEncoding` | When true, fields are written with chunked encoding to allow unknown field data to be skipped, eg when the class of a removed field no longer exists. Each field is written with its length. So that skipping a field doesn't affect the rest of the data, the class names and field names that are first written in an object, and the number of objects in each field, are written ahead of the field data. A CompatibleFieldSerializer without chunked encoding writes its field names inside the data, with its first object, so they are lost if the field containing that object is skipped. With the Kryo 5 format, the chunked encoding of Kryo 5 is used, which splits each field into chunks and writes the field names inside the data, see [MIGRATION.md](MIGRATION.md). The outermost object with chunked encoding is buffered until it is written completely, it is not streamed. This impacts performance. | false
 
 CompatibleFieldSerializer also inherits all the settings of FieldSerializer.
+
+When `readUnknownFieldData` is true and `chunkedEncoding` is false, the data of a removed field is skipped by reading it with the serializer for the class written before the value. For an `int` or `long` field this is IntSerializer or LongSerializer, which read the value correctly only if the field's `variableLengthEncoding` [setting](#fieldserializer-settings) matches: for an `int` field it must be the same as the Input's [variable length encoding](#variable-length-encoding), for a `long` field it must be true. Otherwise the data after the removed field is read wrongly, often without an exception. Such fields can only be removed if `chunkedEncoding` was true when the data was written.
 
 ### BeanSerializer
 

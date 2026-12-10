@@ -125,13 +125,15 @@ public class BeanSerializer<T> extends Serializer<T> {
 			} catch (IllegalAccessException ex) {
 				throw new KryoException("Error accessing getter method: " + property + " (" + type.getName() + ")", ex);
 			} catch (InvocationTargetException ex) {
+				// Rethrown, so no message is built while it unwinds, see KryoException#addTrace(String, Class).
+				if (ex.getCause() instanceof StackOverflowError) throw (StackOverflowError)ex.getCause();
 				throw new KryoException("Error invoking getter method: " + property + " (" + type.getName() + ")", ex);
 			} catch (KryoException ex) {
-				ex.addTrace(property + " (" + type.getName() + ")");
+				ex.addTrace(property.name, type);
 				throw ex;
 			} catch (Throwable t) {
 				KryoException ex = new KryoException(t);
-				ex.addTrace(property + " (" + type.getName() + ")");
+				ex.addTrace(property.name, type);
 				throw ex;
 			}
 		}
@@ -154,13 +156,14 @@ public class BeanSerializer<T> extends Serializer<T> {
 			} catch (IllegalAccessException ex) {
 				throw new KryoException("Error accessing setter method: " + property + " (" + object.getClass().getName() + ")", ex);
 			} catch (InvocationTargetException ex) {
+				if (ex.getCause() instanceof StackOverflowError) throw (StackOverflowError)ex.getCause();
 				throw new KryoException("Error invoking setter method: " + property + " (" + object.getClass().getName() + ")", ex);
 			} catch (KryoException ex) {
-				ex.addTrace(property + " (" + object.getClass().getName() + ")");
+				ex.addTrace(property.name, object.getClass());
 				throw ex;
 			} catch (Throwable t) {
 				KryoException ex = new KryoException(t);
-				ex.addTrace(property + " (" + object.getClass().getName() + ")");
+				ex.addTrace(property.name, object.getClass());
 				throw ex;
 			}
 		}
@@ -176,13 +179,14 @@ public class BeanSerializer<T> extends Serializer<T> {
 				Object value = kryo.copy(property.get(original));
 				property.set(copy, value);
 			} catch (KryoException ex) {
-				ex.addTrace(property + " (" + copy.getClass().getName() + ")");
+				ex.addTrace(property.name, copy.getClass());
 				throw ex;
 			} catch (Exception ex) {
+				if (ex.getCause() instanceof StackOverflowError) throw (StackOverflowError)ex.getCause();
 				throw new KryoException("Error copying bean property: " + property + " (" + copy.getClass().getName() + ")", ex);
 			} catch (Throwable t) {
 				KryoException ex = new KryoException(t);
-				ex.addTrace(property + " (" + copy.getClass().getName() + ")");
+				ex.addTrace(property.name, copy.getClass());
 				throw ex;
 			}
 		}

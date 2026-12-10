@@ -309,7 +309,7 @@ public class FieldSerializer<T> extends Serializer<T> {
 	/** Adds a primitive or String field to the trace of an exception thrown while writing or reading it. Other fields add
 	 * themselves, see {@link ReflectField}. */
 	static KryoException traceField (KryoException ex, CachedField field) {
-		if (!(field instanceof ReflectField)) ex.addTrace(field.name + " (" + field.field.getDeclaringClass().getName() + ")");
+		if (!(field instanceof ReflectField)) ex.addTrace(field.name, field.field.getDeclaringClass());
 		return ex;
 	}
 
@@ -365,7 +365,7 @@ public class FieldSerializer<T> extends Serializer<T> {
 			throw ReflectField.accessError(field.field, ex);
 		} catch (Throwable t) {
 			KryoException ex = ReflectField.error(t);
-			ex.addTrace(field.name + " (" + type.getName() + ")");
+			ex.addTrace(field.name, type);
 			throw ex;
 		}
 	}
@@ -405,7 +405,7 @@ public class FieldSerializer<T> extends Serializer<T> {
 		} catch (IllegalAccessException ex) {
 			throw new KryoException("Error accessing field: " + field.name + " (" + className(type) + ")", ex);
 		} catch (KryoException ex) {
-			ex.addTrace(field.name + " (" + className(type) + ")");
+			ex.addTrace(field.name, type);
 			throw ex;
 		}
 	}
@@ -424,6 +424,8 @@ public class FieldSerializer<T> extends Serializer<T> {
 		try {
 			return (T)recordConstructor.newInstance(values);
 		} catch (InvocationTargetException ex) {
+			// Rethrown, so no message is built while it unwinds, see KryoException#addTrace(String, Class).
+			if (ex.getCause() instanceof StackOverflowError) throw (StackOverflowError)ex.getCause();
 			throw new KryoException("Error constructing record: " + className(type), ex.getCause());
 		} catch (Exception ex) {
 			throw new KryoException("Error constructing record: " + className(type), ex);
@@ -586,7 +588,7 @@ public class FieldSerializer<T> extends Serializer<T> {
 			} catch (IllegalAccessException ex) {
 				throw new KryoException("Error accessing field: " + field.name + " (" + className(type) + ")", ex);
 			} catch (KryoException ex) {
-				ex.addTrace(field.name + " (" + className(type) + ")");
+				ex.addTrace(field.name, type);
 				throw ex;
 			}
 		}
