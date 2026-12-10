@@ -104,8 +104,8 @@ public final class DefaultGenerics implements Generics {
 
 		int startSize = this.argumentsSize;
 
-		// Ensure arguments capacity.
-		int sizeNeeded = startSize + hierarchy.total;
+		// Ensure arguments capacity. Each type variable is stored with its resolved class.
+		int sizeNeeded = startSize + hierarchy.total * 2;
 		if (sizeNeeded > arguments.length) {
 			Type[] newArray = new Type[Math.max(sizeNeeded, arguments.length << 1)];
 			System.arraycopy(arguments, 0, newArray, 0, startSize);
