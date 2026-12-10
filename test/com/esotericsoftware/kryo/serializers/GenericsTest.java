@@ -19,7 +19,12 @@
 
 package com.esotericsoftware.kryo.serializers;
 
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.esotericsoftware.kryo.Kryo;
 import com.esotericsoftware.kryo.KryoTestCase;
+import com.esotericsoftware.kryo.io.Input;
+import com.esotericsoftware.kryo.io.Output;
 import com.esotericsoftware.kryo.serializers.GenericsTest.A.DontPassToSuper;
 import com.esotericsoftware.kryo.serializers.GenericsTest.ClassWithMap.MapKey;
 
@@ -249,6 +254,20 @@ class GenericsTest extends KryoTestCase {
 		kryo.setRegistrationRequired(false);
 
 		roundTrip(168, o);
+	}
+
+	// Test for https://github.com/EsotericSoftware/kryo/issues/1576
+	@Test
+	void testNestedGenericHierarchies () {
+		// A new Kryo for each depth, because the overflow depends on how far the type variable stack has grown.
+		for (int depth = 0; depth <= 10; depth++) {
+			Kryo kryo = new Kryo();
+			kryo.setRegistrationRequired(false);
+			Output output = new Output(1024, -1);
+			kryo.writeClassAndObject(output, NestedGenerics.nested(depth));
+			Object result = kryo.readClassAndObject(new Input(output.toBytes()));
+			assertEquals(depth, NestedGenerics.depth((NestedGenerics.Container<?>)result));
+		}
 	}
 
 	interface Holder<V> {
@@ -820,6 +839,47 @@ class GenericsTest extends KryoTestCase {
 			if (o == null || getClass() != o.getClass()) return false;
 			SuperClassArraysHolder that = (SuperClassArraysHolder)o;
 			return Objects.equals(sub, that.sub) && Objects.equals(mid, that.mid) && Objects.equals(leaf, that.leaf);
+		}
+	}
+
+	static class NestedGenerics {
+		abstract static class Node<A, B> {
+		}
+
+		abstract static class AbstractContainer<T> {
+			List<Node<?, ?>> nodes = new ArrayList<>();
+		}
+
+		static class Container<T> extends AbstractContainer<T> {
+		}
+
+		abstract static class Group<T> extends Node<Object, T> {
+			List<Container<? extends T>> children = new ArrayList<>();
+		}
+
+		static class StringGroup extends Group<String> {
+		}
+
+		static class Leaf extends Node<Object, String> {
+		}
+
+		/** Container, StringGroup, Container, ..., Container, Leaf */
+		static Container<String> nested (int depth) {
+			Container<String> container = new Container<>();
+			if (depth == 0) {
+				container.nodes.add(new Leaf());
+				return container;
+			}
+			StringGroup group = new StringGroup();
+			group.children.add(nested(depth - 1));
+			container.nodes.add(group);
+			return container;
+		}
+
+		static int depth (Container<?> container) {
+			Node<?, ?> node = container.nodes.get(0);
+			if (node instanceof Leaf) return 0;
+			return 1 + depth(((StringGroup)node).children.get(0));
 		}
 	}
 }
