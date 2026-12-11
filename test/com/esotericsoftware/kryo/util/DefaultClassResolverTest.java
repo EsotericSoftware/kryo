@@ -59,6 +59,25 @@ class DefaultClassResolverTest {
 		assertTrue(ex.getMessage().contains("null"), ex.getMessage());
 	}
 
+	@Test
+	void testUnknownClassNameReference () {
+		Output output = new Output(32, -1);
+		output.writeVarInt(1, true); // NAME + 2
+		output.writeVarInt(0, true); // Name ID.
+		output.writeString("com.example.Unknown");
+		output.writeVarInt(1, true); // NAME + 2
+		output.writeVarInt(0, true); // Name ID, the class name is written only the first time.
+		output.writeString("java.lang.String"); // Data of the object, which is not a class name.
+		Kryo kryo = kryo();
+		Input input = new Input(output.toBytes());
+		KryoException ex = assertThrows(KryoException.class, () -> kryo.readClass(input));
+		assertTrue(ex.getMessage().contains("com.example.Unknown"), ex.getMessage());
+		// The second class is a reference to the name ID, so the data after it must not be read as a class name.
+		ex = assertThrows(KryoException.class, () -> kryo.readClass(input));
+		assertTrue(ex.getMessage().contains("com.example.Unknown"), ex.getMessage());
+		assertEquals("java.lang.String", input.readString());
+	}
+
 	/** Without auto reset, because writeClass and readClass reset the object graph at the top level. */
 	private Kryo kryo () {
 		Kryo kryo = new Kryo();

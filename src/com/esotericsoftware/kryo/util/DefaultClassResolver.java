@@ -43,6 +43,8 @@ public class DefaultClassResolver implements ClassResolver {
 	protected IntMap<Class> nameIdToClass;
 	protected ObjectMap<String, Class> nameToClass;
 	protected int nextNameId;
+	/** Names of classes that were not found, by name ID, so a later reference to the name ID can't be read as a class name. */
+	protected IntMap<String> unknownNameIdToName;
 
 	/** {@link Kryo#NULL} if none: readClass handles it before the memo, while any other value can be read from corrupt data. */
 	private int memoizedClassId = Kryo.NULL;
@@ -169,9 +171,19 @@ public class DefaultClassResolver implements ClassResolver {
 		if (nameIdToClass == null) nameIdToClass = new IntMap<>();
 		Class type = nameIdToClass.get(nameId);
 		if (type == null) {
+			if (unknownNameIdToName != null) {
+				String unknownName = unknownNameIdToName.get(nameId);
+				// The name was read for this ID, so the data has a reference to the ID here rather than a name.
+				if (unknownName != null) throw new KryoException("Unable to find class: " + unknownName);
+			}
 			// Only read the class name the first time encountered in object graph.
 			String className = readClassName(input);
-			type = getTypeByName(className);
+			try {
+				type = getTypeByName(className);
+			} catch (RuntimeException ex) { // A subclass can reject a class.
+				unknownName(nameId, className);
+				throw ex;
+			}
 			if (type == null) {
 				try {
 					type = Class.forName(className, false, kryo.getClassLoader());
@@ -180,6 +192,7 @@ public class DefaultClassResolver implements ClassResolver {
 					try {
 						type = Class.forName(className, false, Kryo.class.getClassLoader());
 					} catch (ClassNotFoundException ex2) {
+						unknownName(nameId, className);
 						throw new KryoException("Unable to find class: " + className, ex);
 					}
 				}
@@ -200,6 +213,12 @@ public class DefaultClassResolver implements ClassResolver {
 		return className;
 	}
 
+	/** Remembers the name of a class that was not found, so a later reference to the name ID is not read as a class name. */
+	private void unknownName (int nameId, String className) {
+		if (unknownNameIdToName == null) unknownNameIdToName = new IntMap<>();
+		unknownNameIdToName.put(nameId, className);
+	}
+
 	protected Class getTypeByName (final String className) {
 		return nameToClass != null ? nameToClass.get(className) : null;
 	}
@@ -208,6 +227,7 @@ public class DefaultClassResolver implements ClassResolver {
 		// Class names are written for unregistered classes, also if they are allowed although registration is required.
 		if (classToNameId != null) classToNameId.clear(2048);
 		if (nameIdToClass != null) nameIdToClass.clear();
+		if (unknownNameIdToName != null) unknownNameIdToName.clear();
 		nextNameId = 0;
 	}
 }
