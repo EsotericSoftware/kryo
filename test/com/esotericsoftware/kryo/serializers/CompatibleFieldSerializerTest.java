@@ -450,6 +450,44 @@ class CompatibleFieldSerializerTest extends KryoTestCase {
 	}
 
 	@Test
+	void testIncompatibleTypeForFieldWithNonFinalType () {
+		kryo.setDefaultSerializer(CompatibleFieldSerializer.class);
+		kryo.register(ObjectField.class, 100);
+		Output output = new Output(64);
+		kryo.writeObject(output, new ObjectField());
+		byte[] bytes = output.toBytes();
+
+		Kryo reader = new Kryo();
+		reader.setDefaultSerializer(CompatibleFieldSerializer.class);
+		reader.register(NumberField.class, 100);
+		// The same data must be rejected every time, not only after a read has set the value class of the field.
+		for (int i = 0; i < 2; i++) {
+			KryoException ex = assertThrows(KryoException.class,
+				() -> reader.readObject(new Input(bytes), NumberField.class));
+			assertTrue(ex.getMessage().startsWith("Read type is incompatible with the field type: String -> java.lang.Number"),
+				ex.getMessage());
+		}
+	}
+
+	@Test
+	void testIncompatibleTypeForFieldWithNonFinalTypeChunked () {
+		CompatibleFieldSerializerFactory factory = new CompatibleFieldSerializerFactory();
+		factory.getConfig().setChunkedEncoding(true);
+		kryo.setDefaultSerializer(factory);
+		kryo.register(ObjectField.class, 100);
+		Output output = new Output(64);
+		kryo.writeObject(output, new ObjectField());
+		byte[] bytes = output.toBytes();
+
+		Kryo reader = new Kryo();
+		reader.setDefaultSerializer(factory);
+		reader.register(NumberField.class, 100);
+		// Chunked encoding skips the incompatible value, also the first time the field is read.
+		for (int i = 0; i < 2; i++)
+			assertNull(reader.readObject(new Input(bytes), NumberField.class).value);
+	}
+
+	@Test
 	void testExtendedClass () {
 		testExtendedClass(270, false, false);
 		testExtendedClass(294, false, true);
@@ -853,5 +891,9 @@ class CompatibleFieldSerializerTest extends KryoTestCase {
 
 	public static class IntegerField {
 		public Integer value;
+	}
+
+	public static class NumberField {
+		public Number value;
 	}
 }
