@@ -78,6 +78,24 @@ class DefaultClassResolverTest {
 		assertEquals("java.lang.String", input.readString());
 	}
 
+	@Test
+	void testUnregisteredClassNameReference () {
+		Output output = new Output(32, -1);
+		output.writeVarInt(1, true); // NAME + 2
+		output.writeVarInt(0, true); // Name ID.
+		output.writeString(A.class.getName());
+		output.writeVarInt(1, true); // NAME + 2
+		output.writeVarInt(0, true); // Name ID, the class name is written only the first time.
+		output.writeString("java.lang.String"); // Data of the object, which is not a class name.
+		Kryo kryo = kryo();
+		kryo.setRegistrationRequired(true);
+		Input input = new Input(output.toBytes());
+		assertThrows(IllegalArgumentException.class, () -> kryo.readClass(input));
+		// The class was found, so the name ID is known even though it has no registration.
+		assertThrows(IllegalArgumentException.class, () -> kryo.readClass(input));
+		assertEquals("java.lang.String", input.readString());
+	}
+
 	/** Without auto reset, because writeClass and readClass reset the object graph at the top level. */
 	private Kryo kryo () {
 		Kryo kryo = new Kryo();
