@@ -28,6 +28,7 @@ import com.esotericsoftware.kryo.serializers.FieldSerializer;
 import com.esotericsoftware.kryo.util.Generics.GenericType;
 
 import java.lang.reflect.Array;
+import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Type;
 
 /** A few utility methods, mostly for private use.
@@ -245,6 +246,7 @@ public class Util {
 		if (from.isPrimitive()) return to.isAssignableFrom(getWrapperClass(from));
 		if (to.isPrimitive()) return getWrapperClass(to) == from;
 		if (from == ClosureSerializer.Closure.class) return to.isInterface();
+		if (from == InvocationHandler.class) return to.isInterface(); // A proxy is written as InvocationHandler.
 		return false;
 	}
 

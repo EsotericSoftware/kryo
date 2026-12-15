@@ -29,6 +29,9 @@ import com.esotericsoftware.kryo.io.Input;
 import com.esotericsoftware.kryo.io.Output;
 
 import java.io.Serializable;
+import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
@@ -488,6 +491,29 @@ class CompatibleFieldSerializerTest extends KryoTestCase {
 	}
 
 	@Test
+	void testProxy () {
+		// A proxy is written as InvocationHandler, which is compatible with a field of an interface type.
+		kryo.setDefaultSerializer(CompatibleFieldSerializer.class);
+		kryo.register(ProxyField.class);
+		kryo.register(InvocationHandler.class, new JavaSerializer());
+		ProxyField object = new ProxyField();
+		object.value = (Runnable)Proxy.newProxyInstance(getClass().getClassLoader(), new Class[] {Runnable.class},
+			new NameHandler());
+		Output output = new Output(1024);
+		kryo.writeObject(output, object);
+
+		// A new Kryo checks the type for the first object read too.
+		Kryo reader = new Kryo();
+		reader.setDefaultSerializer(CompatibleFieldSerializer.class);
+		reader.register(ProxyField.class);
+		reader.register(InvocationHandler.class, new JavaSerializer());
+		for (Kryo kryo : new Kryo[] {reader, reader, this.kryo}) {
+			ProxyField read = kryo.readObject(new Input(output.toBytes()), ProxyField.class);
+			assertEquals("name", read.value.toString());
+		}
+	}
+
+	@Test
 	void testExtendedClass () {
 		testExtendedClass(270, false, false);
 		testExtendedClass(294, false, true);
@@ -895,5 +921,15 @@ class CompatibleFieldSerializerTest extends KryoTestCase {
 
 	public static class NumberField {
 		public Number value;
+	}
+
+	public static class ProxyField {
+		public Runnable value;
+	}
+
+	public static class NameHandler implements InvocationHandler, Serializable {
+		public Object invoke (Object proxy, Method method, Object[] args) {
+			return method.getName().equals("toString") ? "name" : null;
+		}
 	}
 }
