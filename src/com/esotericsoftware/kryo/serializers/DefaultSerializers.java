@@ -884,7 +884,8 @@ public class DefaultSerializers {
 		}
 
 		private ConcurrentHashMap.KeySetView createKeySetView (ConcurrentHashMap map, Object mappedValue) {
-			return map.keySet(mappedValue);
+			// keySet(mappedValue) throws NPE for a null mapped value, eg views from the no-arg keySet().
+			return mappedValue == null ? map.keySet() : map.keySet(mappedValue);
 		}
 	}
 

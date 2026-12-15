@@ -591,6 +591,33 @@ class DefaultSerializersTest extends KryoTestCase {
 	}
 
 	@Test
+	void testConcurrentHashMapKeySetViewNullMappedValue () {
+		ConcurrentHashMap<String, Integer> map = new ConcurrentHashMap<>();
+		map.put("1", 1);
+		map.put("2", 2);
+		// The no-arg keySet() view has a null mapped value.
+		ConcurrentHashMap.KeySetView<String, Integer> set = map.keySet();
+		kryo.register(ConcurrentHashMap.KeySetView.class, new KeySetViewSerializer());
+		kryo.register(ConcurrentHashMap.class);
+		ConcurrentHashMap.KeySetView<String, Integer> copy = roundTrip(Integer.MIN_VALUE, set);
+		assertNull(copy.getMappedValue());
+		assertTrue(set.containsAll(copy) && copy.containsAll(set));
+	}
+
+	@Test
+	void testConcurrentHashMapKeySetViewCopyNullMappedValue () {
+		ConcurrentHashMap<String, Integer> map = new ConcurrentHashMap<>();
+		map.put("1", 1);
+		map.put("2", 2);
+		ConcurrentHashMap.KeySetView<String, Integer> set = map.keySet();
+		kryo.register(ConcurrentHashMap.KeySetView.class, new KeySetViewSerializer());
+		kryo.register(ConcurrentHashMap.class);
+		ConcurrentHashMap.KeySetView<String, Integer> copy = kryo.copy(set);
+		assertNull(copy.getMappedValue());
+		assertTrue(set.containsAll(copy) && copy.containsAll(set));
+	}
+
+	@Test
 	void testCalendar () {
 		kryo.setRegistrationRequired(false);
 		Calendar calendar = Calendar.getInstance();
