@@ -221,6 +221,17 @@ public class TaggedFieldSerializer<T> extends FieldSerializer<T> {
 					if (chunked) inputChunked.nextChunk();
 					continue;
 				}
+
+				// Ensure the type in the data is compatible with the field type.
+				if (!isAssignableTo(valueClass, cachedField.field.getType())) {
+					String message = "Read type is incompatible with the field type: " + className(valueClass) + " -> "
+						+ className(cachedField.field.getType()) + " (" + getType().getName() + "#" + cachedField + ")";
+					if (!chunked) throw new KryoException(message);
+					if (DEBUG) debug("kryo", message);
+					inputChunked.nextChunk();
+					continue;
+				}
+
 				cachedField.setCanBeNull(false);
 				cachedField.setValueClass(valueClass);
 				cachedField.setReuseSerializer(false);
