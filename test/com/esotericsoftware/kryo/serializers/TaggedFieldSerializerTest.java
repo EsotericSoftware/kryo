@@ -28,10 +28,13 @@ import com.esotericsoftware.kryo.KryoTestCase;
 import com.esotericsoftware.kryo.SerializerFactory.TaggedFieldSerializerFactory;
 import com.esotericsoftware.kryo.io.Input;
 import com.esotericsoftware.kryo.io.Output;
+import com.esotericsoftware.kryo.serializers.CompatibleFieldSerializerTest.NameHandler;
 import com.esotericsoftware.kryo.serializers.TaggedFieldSerializer.Tag;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -298,6 +301,60 @@ class TaggedFieldSerializerTest extends KryoTestCase {
 		roundTrip(10, new ClassWithObjectField("foo"));
 	}
 
+	@Test
+	void testIncompatibleType () {
+		TaggedFieldSerializerFactory factory = new TaggedFieldSerializerFactory();
+		factory.getConfig().setReadUnknownTagData(true);
+		kryo.setDefaultSerializer(factory);
+		kryo.register(ObjectTag.class, 100);
+		Output output = new Output(64);
+		kryo.writeObject(output, new ObjectTag());
+		byte[] bytes = output.toBytes();
+
+		Kryo reader = new Kryo();
+		reader.setDefaultSerializer(factory);
+		reader.register(NumberTag.class, 100);
+		// The type is checked before the value is read, not by setting the field afterwards.
+		KryoException ex = assertThrows(KryoException.class, () -> reader.readObject(new Input(bytes), NumberTag.class));
+		assertTrue(ex.getMessage().startsWith("Read type is incompatible with the field type: String -> java.lang.Number"),
+			ex.getMessage());
+	}
+
+	@Test
+	void testIncompatibleTypeChunked () {
+		TaggedFieldSerializerFactory factory = new TaggedFieldSerializerFactory();
+		factory.getConfig().setReadUnknownTagData(true);
+		factory.getConfig().setChunkedEncoding(true);
+		kryo.setDefaultSerializer(factory);
+		kryo.register(ObjectTag.class, 100);
+		Output output = new Output(64);
+		kryo.writeObject(output, new ObjectTag());
+
+		Kryo reader = new Kryo();
+		reader.setDefaultSerializer(factory);
+		reader.register(NumberTag.class, 100);
+		// Chunked encoding skips the incompatible value and reads the other fields.
+		NumberTag read = reader.readObject(new Input(output.toBytes()), NumberTag.class);
+		assertNull(read.value);
+		assertEquals("z", read.z);
+	}
+
+	@Test
+	void testProxy () {
+		// A proxy is written as InvocationHandler, which is compatible with a field of an interface type.
+		TaggedFieldSerializerFactory factory = new TaggedFieldSerializerFactory();
+		factory.getConfig().setReadUnknownTagData(true);
+		kryo.setDefaultSerializer(factory);
+		kryo.register(ProxyTag.class);
+		kryo.register(InvocationHandler.class, new JavaSerializer());
+		ProxyTag object = new ProxyTag();
+		object.value = (Runnable)Proxy.newProxyInstance(getClass().getClassLoader(), new Class[] {Runnable.class},
+			new NameHandler());
+		Output output = new Output(1024);
+		kryo.writeObject(output, object);
+		assertEquals("name", kryo.readObject(new Input(output.toBytes()), ProxyTag.class).value.toString());
+	}
+
 	// The chunked input the field values are read from has the maxArraySize of the outer input.
 	@Test
 	void testMaxArraySizeWithChunkedEncoding () {
@@ -458,6 +515,7 @@ class TaggedFieldSerializerTest extends KryoTestCase {
 		@Tag(5) int a;
 		@Tag(5) int b;
 	}
+
 	public record OldPrimitiveRecord(@Tag(0) long x) { }
 
 	public record NewPrimitiveRecord(@Tag(0) long x, @Tag(1) int added, @Tag(2) boolean flag) { }
@@ -546,5 +604,19 @@ class TaggedFieldSerializerTest extends KryoTestCase {
 		public DefaultValue (Integer value) {
 			this.value = value;
 		}
+	}
+
+	public static class ObjectTag {
+		@Tag(1) public Object value = "string";
+		@Tag(2) public String z = "z";
+	}
+
+	public static class NumberTag {
+		@Tag(1) public Number value;
+		@Tag(2) public String z;
+	}
+
+	public static class ProxyTag {
+		@Tag(1) public Runnable value;
 	}
 }
