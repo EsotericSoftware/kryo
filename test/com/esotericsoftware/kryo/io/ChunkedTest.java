@@ -79,6 +79,22 @@ class ChunkedTest {
 	}
 
 	@Test
+	void testNegativeChunkSize () {
+		// OutputChunked writes a buffer position, so a negative chunk size can only come from corrupt or crafted data.
+		for (int chunkSize : new int[] {-1, -100, Integer.MIN_VALUE}) {
+			Output output = new Output(16);
+			output.writeVarInt(chunkSize, true);
+			output.writeInt(1234);
+			output.writeByte(0); // Zero length chunk.
+			byte[] bytes = output.toBytes();
+
+			assertThrows(KryoException.class, new InputChunked(new Input(bytes))::readInt);
+			// The chunk must not be left for the next read.
+			assertThrows(KryoException.class, new InputChunked(new Input(bytes))::nextChunk);
+		}
+	}
+
+	@Test
 	void testEmptyChunks () {
 		Output output = new Output(512);
 		OutputChunked outputChunked = new OutputChunked(output);
