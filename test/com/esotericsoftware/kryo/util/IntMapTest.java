@@ -22,6 +22,8 @@ package com.esotericsoftware.kryo.util;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.time.Duration;
+
 import org.junit.jupiter.api.Test;
 
 class IntMapTest {
@@ -55,5 +57,18 @@ class IntMapTest {
 		map.put(1, null);
 		assertNull(map.get(0, "default"));
 		assertNull(map.get(1, "default"));
+	}
+
+	// A map shrunk to less than its size keeps room for all of its entries.
+	@Test
+	void testShrinkBelowSize () {
+		IntMap<String> map = new IntMap<>(1000);
+		for (int i = 1; i <= 40; i++)
+			map.put(i, "value" + i);
+		assertTimeoutPreemptively(Duration.ofSeconds(10), () -> map.shrink(10));
+		assertEquals(64, map.keyTable.length);
+		assertEquals(40, map.size);
+		for (int i = 1; i <= 40; i++)
+			assertEquals("value" + i, map.get(i));
 	}
 }
