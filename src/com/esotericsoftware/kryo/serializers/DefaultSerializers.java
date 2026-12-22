@@ -362,8 +362,9 @@ public class DefaultSerializers {
 			Registration registration = kryo.readClass(input);
 			if (registration == null) return null;
 			Class type = registration.getType();
-			if (!type.isPrimitive() || input.readBoolean()) return type;
-			return getWrapperClass(type);
+			// The writer adds the flag for every primitive and wrapper class, whatever its registration.
+			if (!type.isPrimitive() && !isWrapperClass(type)) return type;
+			return input.readBoolean() ? getPrimitiveClass(type) : getWrapperClass(type);
 		}
 	}
 
