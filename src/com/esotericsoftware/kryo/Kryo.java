@@ -932,6 +932,13 @@ public class Kryo {
 		} catch (Exception e) {
 			throw new KryoException("Unable to resolve reference for " + className(type) + " with id: " + id, e);
 		}
+		// The referenced object was read earlier in the graph, possibly for a field or element of a
+		// different type. Returning it unchecked would put an object of the wrong type into a typed
+		// field, collection or map, so reject it the same way an incompatible field type is rejected.
+		if (readObject != null && !Util.isAssignableTo(readObject.getClass(), type)) {
+			throw new KryoException("Read reference type is incompatible with the expected type: "
+				+ className(readObject.getClass()) + " -> " + className(type));
+		}
 		if (DEBUG) debug("kryo", "Read reference " + id + ": " + string(readObject) + pos(input.position()));
 		return REF;
 	}
