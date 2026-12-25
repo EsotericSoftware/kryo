@@ -329,6 +329,29 @@ class ReferenceTest extends KryoTestCase {
 		public Object value;
 	}
 
+	@Test
+	void testReferenceWithIncompatibleType () {
+		Kryo writer = new Kryo();
+		writer.setReferences(true);
+		writer.register(ObjectListHolder.class, 100);
+		writer.register(ArrayList.class, 101);
+		ObjectListHolder holder = new ObjectListHolder();
+		holder.a = 424242;
+		holder.b = new ArrayList<>();
+		holder.b.add(holder.a);
+		Output output = new Output(64);
+		writer.writeObject(output, holder);
+		byte[] bytes = output.toBytes();
+		Kryo reader = new Kryo();
+		reader.setReferences(true);
+		reader.register(StringListHolder.class, 100);
+		reader.register(ArrayList.class, 101);
+		KryoException ex = assertThrows(KryoException.class, () -> reader.readObject(new Input(bytes), StringListHolder.class));
+		assertTrue(ex.getMessage().startsWith("Read reference type is incompatible with the expected type:"), ex.getMessage());
+	}
+	public static class ObjectListHolder { public Object a; public List<Object> b; }
+	public static class StringListHolder { public Object a; public List<String> b; }
+
 	public static class ArrayListHolder {
 		private List<Object> parent;
 
