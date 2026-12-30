@@ -688,6 +688,24 @@ class DefaultSerializersTest extends KryoTestCase {
 	}
 
 	@Test
+	void testClassSerializerWithOwnWrapperRegistration () {
+		kryo.register(Class.class);
+		// With its own registration Integer no longer shares the registration of int.
+		kryo.register(Integer.class, new DefaultSerializers.IntSerializer(), 50);
+		final Output out = new Output(64);
+
+		kryo.writeObject(out, Integer.class);
+		kryo.writeObject(out, int.class);
+		kryo.writeObject(out, String.class);
+
+		final Input in = new Input(out.toBytes());
+
+		assertEquals(Integer.class, kryo.readObject(in, Class.class));
+		assertEquals(int.class, kryo.readObject(in, Class.class));
+		assertEquals(String.class, kryo.readObject(in, Class.class));
+	}
+
+	@Test
 	void testLocaleSerializer () {
 		kryo.register(Locale.class);
 
