@@ -380,21 +380,21 @@ class ReferenceTest extends KryoTestCase {
 	}
 
 	@Test
-	void testSharedArraysAsList () {
-		// An Arrays.asList list is read into a temporary ArrayList, so a reference to it must not be
-		// rejected for not being assignable to the Arrays.asList type.
+	void testSharedImmutableList () {
+		// An immutable list is read into a temporary ArrayList, so a reference to it must not be
+		// rejected for not being assignable to the immutable list type.
 		kryo.setReferences(true);
 		kryo.setRegistrationRequired(false);
 		kryo.register(SharedListHolder.class);
 		kryo.register(ArrayList.class);
 		SharedListHolder holder = new SharedListHolder();
-		holder.children = Arrays.asList("a");
+		holder.children = List.of("a");
 		holder.siblings = holder.children;
 		Output output = new Output(256, -1);
 		kryo.writeObject(output, holder);
 		SharedListHolder read = kryo.readObject(new Input(output.toBytes()), SharedListHolder.class);
 		assertSame(read.children, read.siblings);
-		assertEquals(Arrays.asList("a"), read.children);
+		assertEquals(List.of("a"), read.children);
 	}
 
 	public static class SharedListHolder {
