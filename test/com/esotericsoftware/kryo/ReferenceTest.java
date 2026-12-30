@@ -24,11 +24,17 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.esotericsoftware.kryo.io.Input;
 import com.esotericsoftware.kryo.io.Output;
 import com.esotericsoftware.kryo.serializers.DefaultSerializers.AtomicReferenceSerializer;
+import com.esotericsoftware.kryo.serializers.JavaSerializer;
 import com.esotericsoftware.kryo.serializers.MapSerializer;
 import com.esotericsoftware.kryo.util.IntArray;
 import com.esotericsoftware.kryo.util.MapReferenceResolver;
 
+import java.io.Serializable;
+import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -351,6 +357,50 @@ class ReferenceTest extends KryoTestCase {
 	}
 	public static class ObjectListHolder { public Object a; public List<Object> b; }
 	public static class StringListHolder { public Object a; public List<String> b; }
+
+	@Test
+	void testSameProxyTwice () {
+		// A proxy is read as InvocationHandler, so a reference to it must not be rejected for not
+		// being assignable to that marker type.
+		kryo.setReferences(true);
+		kryo.register(ArrayList.class);
+		kryo.register(InvocationHandler.class, new JavaSerializer());
+		Runnable proxy = (Runnable)Proxy.newProxyInstance(getClass().getClassLoader(), new Class[] {Runnable.class},
+			new NameHandler());
+		Output output = new Output(256, -1);
+		kryo.writeClassAndObject(output, new ArrayList<>(Arrays.asList(proxy, proxy)));
+		ArrayList<?> read = (ArrayList<?>)kryo.readClassAndObject(new Input(output.toBytes()));
+		assertSame(read.get(0), read.get(1));
+	}
+
+	static class NameHandler implements InvocationHandler, Serializable {
+		public Object invoke (Object proxy, Method method, Object[] args) {
+			return method.getName().equals("toString") ? "name" : null;
+		}
+	}
+
+	@Test
+	void testSharedImmutableList () {
+		// An immutable list is read into a temporary ArrayList, so a reference to it must not be
+		// rejected for not being assignable to the immutable list type.
+		kryo.setReferences(true);
+		kryo.setRegistrationRequired(false);
+		kryo.register(SharedListHolder.class);
+		kryo.register(ArrayList.class);
+		SharedListHolder holder = new SharedListHolder();
+		holder.children = List.of("a");
+		holder.siblings = holder.children;
+		Output output = new Output(256, -1);
+		kryo.writeObject(output, holder);
+		SharedListHolder read = kryo.readObject(new Input(output.toBytes()), SharedListHolder.class);
+		assertSame(read.children, read.siblings);
+		assertEquals(List.of("a"), read.children);
+	}
+
+	public static class SharedListHolder {
+		public List<String> children;
+		public List<String> siblings;
+	}
 
 	public static class ArrayListHolder {
 		private List<Object> parent;

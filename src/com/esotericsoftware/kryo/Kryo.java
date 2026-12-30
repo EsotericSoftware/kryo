@@ -91,6 +91,7 @@ import com.esotericsoftware.kryo.util.Generics.GenericType;
 import com.esotericsoftware.kryo.util.Generics.GenericsHierarchy;
 import com.esotericsoftware.kryo.util.IdentityMap;
 import com.esotericsoftware.kryo.util.IntArray;
+import com.esotericsoftware.kryo.util.IntMap;
 import com.esotericsoftware.kryo.util.MapReferenceResolver;
 import com.esotericsoftware.kryo.util.NoGenerics;
 import com.esotericsoftware.kryo.util.ObjectMap;
@@ -156,6 +157,7 @@ public class Kryo {
 
 	private ReferenceResolver referenceResolver;
 	private final IntArray readReferenceIds = new IntArray(0);
+	private final IntMap<Class> readReferenceTypes = new IntMap();
 	private boolean references, copyReferences = true;
 	private Object readObject;
 
@@ -921,6 +923,7 @@ public class Kryo {
 			if (TRACE) trace("kryo", "Read: <not null>" + pos(input.position()));
 			// First time object has been encountered.
 			id = referenceResolver.nextReadId(type);
+			readReferenceTypes.put(id, type);
 			if (TRACE) trace("kryo", "Read initial reference " + id + ": " + className(type) + pos(input.position()));
 			readReferenceIds.add(id);
 			return readReferenceIds.size;
@@ -935,7 +938,12 @@ public class Kryo {
 		// The referenced object was read earlier in the graph, possibly for a field or element of a
 		// different type. Returning it unchecked would put an object of the wrong type into a typed
 		// field, collection or map, so reject it the same way an incompatible field type is rejected.
-		if (readObject != null && !Util.isAssignableTo(readObject.getClass(), type)) {
+		// The type it was first read as also counts: a proxy is read as InvocationHandler and a lambda
+		// as Closure, and an immutable collection is read into a temporary mutable one, so the object
+		// itself is not assignable to the type it was read as in those cases.
+		Class readType = readReferenceTypes.get(id);
+		if (readObject != null && !Util.isAssignableTo(readObject.getClass(), type)
+			&& (readType == null || !Util.isAssignableTo(readType, type))) {
 			throw new KryoException("Read reference type is incompatible with the expected type: "
 				+ className(readObject.getClass()) + " -> " + className(type));
 		}
@@ -993,6 +1001,7 @@ public class Kryo {
 		if (references) {
 			referenceResolver.reset();
 			readReferenceIds.clear();
+			readReferenceTypes.clear();
 			readObject = null;
 		}
 
