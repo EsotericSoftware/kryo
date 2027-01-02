@@ -36,7 +36,7 @@ import javax.crypto.spec.SecretKeySpec;
  * @author Nathan Sweet */
 public class BlowfishSerializer extends Serializer {
 	private final Serializer serializer;
-	private static SecretKeySpec keySpec;
+	private final SecretKeySpec keySpec;
 
 	public BlowfishSerializer (Serializer serializer, byte[] key) {
 		this.serializer = serializer;
@@ -72,7 +72,7 @@ public class BlowfishSerializer extends Serializer {
 		return serializer.copy(kryo, original);
 	}
 
-	private static Cipher getCipher (int mode) {
+	private Cipher getCipher (int mode) {
 		try {
 			Cipher cipher = Cipher.getInstance("Blowfish");
 			cipher.init(mode, keySpec);

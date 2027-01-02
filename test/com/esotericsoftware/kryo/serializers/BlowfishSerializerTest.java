@@ -28,6 +28,9 @@ import com.esotericsoftware.kryo.io.Output;
 import com.esotericsoftware.kryo.serializers.DefaultArraySerializers.ByteArraySerializer;
 import com.esotericsoftware.kryo.serializers.DefaultSerializers.StringSerializer;
 
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+
 import javax.crypto.KeyGenerator;
 
 import org.junit.jupiter.api.Test;
@@ -55,5 +58,23 @@ class BlowfishSerializerTest extends KryoTestCase {
 		limited.setMaxArraySize(10);
 		KryoException ex = assertThrows(KryoException.class, () -> kryo.readObject(limited, byte[].class, serializer));
 		assertTrue(ex.getMessage().contains("maxArraySize"), ex.getMessage());
+	}
+
+	// Each serializer keeps its own key, so creating a second one does not change what the first encrypts with.
+	@Test
+	void testKeyPerSerializer () {
+		BlowfishSerializer first = new BlowfishSerializer(new StringSerializer(),
+			"0123456789abcdef".getBytes(StandardCharsets.UTF_8));
+		BlowfishSerializer second = new BlowfishSerializer(new StringSerializer(),
+			"fedcba9876543210".getBytes(StandardCharsets.UTF_8));
+
+		Output firstOutput = new Output(64);
+		kryo.writeObject(firstOutput, "abcdefabcdef", first);
+		Output secondOutput = new Output(64);
+		kryo.writeObject(secondOutput, "abcdefabcdef", second);
+		assertFalse(Arrays.equals(firstOutput.toBytes(), secondOutput.toBytes()), "Both serializers used the same key.");
+
+		assertEquals("abcdefabcdef", kryo.readObject(new Input(firstOutput.toBytes()), String.class, first));
+		assertEquals("abcdefabcdef", kryo.readObject(new Input(secondOutput.toBytes()), String.class, second));
 	}
 }
