@@ -68,7 +68,7 @@ class StackFramesTest {
 	void testCompatibleFieldSerializer () {
 		CompatibleFieldSerializerFactory factory = new CompatibleFieldSerializerFactory();
 		factory.getConfig().setReadUnknownFieldData(false);
-		assertFramesPerObject(5, 6, factory, factory.getConfig(), false);
+		assertFramesPerObject(4, 4, factory, factory.getConfig(), false);
 		assertFramesPerObject(4, 4, factory, factory.getConfig(), true);
 
 		factory.getConfig().setReadUnknownFieldData(true);

@@ -154,15 +154,14 @@ public class TaggedFieldSerializer<T> extends FieldSerializer<T> {
 			objectOutput.writeVarInt(cachedField.tag, true);
 			long mark = chunked ? chunks.beginField(fieldOutput) : 0;
 
-			// Write the value class so the field data can be read even if the field is removed.
-			if (readUnknownTagData)
-				writeFieldWithClass(cachedField, fieldOutput, object);
-			else {
-				try {
+			try {
+				// Write the value class so the field data can be read even if the field is removed.
+				if (readUnknownTagData)
+					cachedField.writeWithClass(kryo, fieldOutput, object);
+				else
 					cachedField.write(fieldOutput, object);
-				} catch (Exception ex) {
-					throw writeError(ex, cachedField, fieldOutput);
-				}
+			} catch (Exception ex) {
+				throw writeError(ex, cachedField, fieldOutput);
 			}
 			if (chunked) chunks.endField(fieldOutput, mark);
 		}
@@ -271,7 +270,14 @@ public class TaggedFieldSerializer<T> extends FieldSerializer<T> {
 		}
 
 		if (TRACE) log("Read", cachedField, input.position());
-		readField(cachedField, input, object, values, valueClass);
+		try {
+			if (values == null && !cachedField.isFinal)
+				cachedField.readWithClass(input, object, valueClass);
+			else
+				setValue(cachedField, object, values, cachedField.readWithClass(input, valueClass));
+		} catch (Exception ex) {
+			throw readError(ex, cachedField, input);
+		}
 	}
 
 	public TaggedFieldSerializerConfig getTaggedFieldSerializerConfig () {

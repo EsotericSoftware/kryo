@@ -136,11 +136,16 @@ public class CompatibleFieldSerializer<T> extends FieldSerializer<T> {
 			if (TRACE) log("Write", cachedField, fieldOutput.position());
 			long mark = chunked ? chunks.beginField(fieldOutput) : 0;
 
-			// Write the value class so the field data can be read even if the field is removed.
-			if (readUnknownFieldData)
-				writeFieldWithClass(cachedField, fieldOutput, object);
-			else
-				writeField(cachedField, fieldOutput, object);
+			try {
+				// Write the value class so the field data can be read even if the field is removed. Checking here for a ReflectField
+				// would save a stack frame, but is about 10% slower: the JIT then compiles the writing of the values into this method.
+				if (readUnknownFieldData)
+					cachedField.writeWithClass(kryo, fieldOutput, object);
+				else
+					cachedField.write(fieldOutput, object);
+			} catch (Exception ex) {
+				throw writeError(ex, cachedField, fieldOutput);
+			}
 			if (chunked) chunks.endField(fieldOutput, mark);
 		}
 
@@ -216,7 +221,14 @@ public class CompatibleFieldSerializer<T> extends FieldSerializer<T> {
 				}
 
 				if (TRACE) log("Read", cachedField, input.position());
-				readField(cachedField, fieldInput, object, values, valueClass);
+				try {
+					if (values == null && !cachedField.isFinal)
+						cachedField.readWithClass(fieldInput, object, valueClass);
+					else
+						setValue(cachedField, object, values, cachedField.readWithClass(fieldInput, valueClass));
+				} catch (Exception ex) {
+					throw readError(ex, cachedField, fieldInput);
+				}
 				if (chunked) chunks.endField(fieldInput, end);
 			}
 

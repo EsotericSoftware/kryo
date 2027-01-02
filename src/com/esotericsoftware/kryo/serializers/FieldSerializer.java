@@ -342,73 +342,6 @@ public class FieldSerializer<T> extends Serializer<T> {
 		return new KryoException("Error reading " + field + " at position " + input.position(), t);
 	}
 
-	/** Writes a field, naming it in the exception if writing fails. */
-	void writeField (CachedField field, Output output, Object object) {
-		try {
-			field.write(output, object);
-		} catch (Exception ex) {
-			throw writeError(ex, field, output);
-		}
-	}
-
-	/** Writes the class of the field value, then the value without null marker, like the generated code when classes are written,
-	 * so the data can be read without the field. Doesn't change the settings of the field. */
-	void writeFieldWithClass (CachedField field, Output output, Object object) {
-		if (field instanceof ReflectField reflectField) {
-			Object value;
-			try {
-				value = reflectField.get(object);
-			} catch (Throwable t) {
-				throw new KryoException("Error accessing field: " + field.name + " (" + object.getClass().getName() + ")", t);
-			}
-			reflectField.writeValueWithClass(output, object, value);
-			return;
-		}
-		// A primitive or String field, which writes its value the same way after the class.
-		Class valueClass = field.classOfValue(object);
-		kryo.writeClass(output, valueClass);
-		if (valueClass != null) writeField(field, output, object);
-	}
-
-	/** Reads a field like {@link #readField(CachedField, Input, Object, Object[])}. If the class of the value was read, an object
-	 * value is read without null marker with the serializer for the class, like the generated code when classes are written.
-	 * Doesn't change the settings of the field.
-	 * @param valueClass May be null if no class was read. */
-	void readField (CachedField field, Input input, Object object, Object[] values, Class valueClass) {
-		// Without a value class, or for a primitive or String field, which reads its value the same way.
-		if (valueClass == null || !(field instanceof ReflectField reflectField)) {
-			readField(field, input, object, values);
-			return;
-		}
-		Object value = reflectField.readValue(input, valueClass);
-		try {
-			if (values != null)
-				values[field.index] = value;
-			else if (field.isFinal)
-				setFinal(field, object, value);
-			else
-				reflectField.set(object, value);
-		} catch (IllegalAccessException ex) {
-			throw ReflectField.accessError(field.field, ex);
-		} catch (Throwable t) {
-			KryoException ex = ReflectField.error(t);
-			ex.addTrace(field.name, type);
-			throw ex;
-		}
-	}
-
-	/** Reads a field and sets it, or stores its value for a record, naming the field in the exception if reading fails. */
-	void readField (CachedField field, Input input, Object object, Object[] values) {
-		try {
-			if (values == null && !field.isFinal)
-				field.read(input, object);
-			else
-				setValue(field, object, values, field.read(input));
-		} catch (Exception ex) {
-			throw readError(ex, field, input);
-		}
-	}
-
 	/** Sets a value read for a final field with {@link #setFinal(CachedField, Object, Object)}, or stores it for a record.
 	 * @param values The record values, or null to set the field of the object. */
 	void setValue (CachedField field, Object object, Object[] values, Object value) {
@@ -758,6 +691,26 @@ public class FieldSerializer<T> extends Serializer<T> {
 		public abstract Object read (Input input);
 
 		public abstract void copy (Object original, Object copy);
+
+		/** Writes the class of the value, then the value without null marker, like the generated code when classes are written, so
+		 * the data can be read without the field. Overridden by {@link ReflectField}: a primitive or String field writes its value
+		 * the same way after the class. Doesn't change the settings of the field. */
+		void writeWithClass (Kryo kryo, Output output, Object object) {
+			Class valueClass = classOfValue(object);
+			kryo.writeClass(output, valueClass);
+			if (valueClass != null) write(output, object);
+		}
+
+		/** Reads a value written with {@link #writeWithClass(Kryo, Output, Object)}, its class already read, and sets it.
+		 * @param valueClass If null, no class was written and the value is read like with {@link #read(Input, Object)}. */
+		void readWithClass (Input input, Object object, Class valueClass) {
+			read(input, object);
+		}
+
+		/** Like {@link #readWithClass(Input, Object, Class)}, but without setting the value. */
+		Object readWithClass (Input input, Class valueClass) {
+			return read(input);
+		}
 
 		Object get (Object object) throws IllegalAccessException {
 			return field.get(object);

@@ -113,6 +113,16 @@ class ReflectField extends CachedField {
 		}
 	}
 
+	void writeWithClass (Kryo kryo, Output output, Object object) {
+		Object value;
+		try {
+			value = get(object);
+		} catch (Throwable t) {
+			throw new KryoException("Error accessing field: " + name + " (" + object.getClass().getName() + ")", t);
+		}
+		writeValueWithClass(output, object, value);
+	}
+
 	/** Writes the class of the value, then the value without null marker, like CompatibleFieldSerializer with unknown field data.
 	 * For generated code. */
 	final void writeValueWithClass (Output output, Object object, Object value) {
@@ -214,6 +224,23 @@ class ReflectField extends CachedField {
 			ex.addTrace(name, fieldSerializer.type);
 			throw ex;
 		}
+	}
+
+	void readWithClass (Input input, Object object, Class valueClass) {
+		Object value = valueClass == null ? readValue(input) : readValue(input, valueClass);
+		try {
+			set(object, value);
+		} catch (IllegalAccessException ex) {
+			throw accessError(field, ex);
+		} catch (Throwable t) {
+			KryoException ex = error(t);
+			ex.addTrace(name, fieldSerializer.type);
+			throw ex;
+		}
+	}
+
+	Object readWithClass (Input input, Class valueClass) {
+		return valueClass == null ? readValue(input) : readValue(input, valueClass);
 	}
 
 	/** Reads the value of the field, which the caller then sets on the object. */
