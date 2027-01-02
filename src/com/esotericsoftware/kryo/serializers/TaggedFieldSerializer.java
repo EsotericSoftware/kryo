@@ -154,11 +154,15 @@ public class TaggedFieldSerializer<T> extends FieldSerializer<T> {
 			objectOutput.writeVarInt(cachedField.tag, true);
 			long mark = chunked ? chunks.beginField(fieldOutput) : 0;
 
-			// Write the value class so the field data can be read even if the field is removed.
-			if (readUnknownTagData)
-				writeFieldWithClass(cachedField, fieldOutput, object);
-			else
-				writeField(cachedField, fieldOutput, object);
+			try {
+				// Write the value class so the field data can be read even if the field is removed.
+				if (readUnknownTagData)
+					cachedField.writeWithClass(kryo, fieldOutput, object);
+				else
+					cachedField.write(fieldOutput, object);
+			} catch (Exception ex) {
+				throw writeError(ex, cachedField, fieldOutput);
+			}
 			if (chunked) chunks.endField(fieldOutput, mark);
 		}
 
@@ -195,10 +199,25 @@ public class TaggedFieldSerializer<T> extends FieldSerializer<T> {
 				return object;
 			}
 
+			boolean readUnknownTagData = config.readUnknownTagData;
 			for (int i = 0; i < fieldCount; i++) {
 				int tag = input.readVarInt(true); // With legacy chunks, the tags are outside the chunks.
 				long end = chunked ? chunks.beginField(fieldInput) : 0;
-				readTag(fieldInput, tag, object, values, chunked);
+				CachedField cachedField = readUnknownTagData ? null : readTags.get(tag);
+				if (cachedField == null)
+					readTag(fieldInput, tag, object, values, chunked);
+				else {
+					// Not in readTag, which would need a stack frame for each nested object.
+					if (TRACE) log("Read", cachedField, fieldInput.position());
+					try {
+						if (values == null && !cachedField.isFinal)
+							cachedField.read(fieldInput, object);
+						else
+							setValue(cachedField, object, values, cachedField.read(fieldInput));
+					} catch (Exception ex) {
+						throw readError(ex, cachedField, fieldInput);
+					}
+				}
 				if (chunked) chunks.endField(fieldInput, end);
 			}
 
@@ -252,7 +271,14 @@ public class TaggedFieldSerializer<T> extends FieldSerializer<T> {
 		}
 
 		if (TRACE) log("Read", cachedField, input.position());
-		readField(cachedField, input, object, values, valueClass);
+		try {
+			if (values == null && !cachedField.isFinal)
+				cachedField.readWithClass(input, object, valueClass);
+			else
+				setValue(cachedField, object, values, cachedField.readWithClass(input, valueClass));
+		} catch (Exception ex) {
+			throw readError(ex, cachedField, input);
+		}
 	}
 
 	public TaggedFieldSerializerConfig getTaggedFieldSerializerConfig () {

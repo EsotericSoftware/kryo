@@ -95,8 +95,13 @@ public class VersionFieldSerializer<T> extends FieldSerializer<T> {
 			return;
 		}
 		for (int i = 0, n = fields.length; i < n; i++) {
-			if (TRACE) log("Write", fields[i], output.position());
-			writeField(fields[i], output, object);
+			CachedField field = fields[i];
+			if (TRACE) log("Write", field, output.position());
+			try {
+				field.write(output, object);
+			} catch (Exception ex) {
+				throw writeError(ex, field, output);
+			}
 		}
 
 		popTypeVariables(pop);
@@ -138,8 +143,16 @@ public class VersionFieldSerializer<T> extends FieldSerializer<T> {
 				if (DEBUG) debug("Skip field: " + fields[i].field.getName());
 				continue;
 			}
-			if (TRACE) log("Read", fields[i], input.position());
-			readField(fields[i], input, object, values);
+			CachedField field = fields[i];
+			if (TRACE) log("Read", field, input.position());
+			try {
+				if (values == null && !field.isFinal)
+					field.read(input, object);
+				else
+					setValue(field, object, values, field.read(input));
+			} catch (Exception ex) {
+				throw readError(ex, field, input);
+			}
 		}
 
 		if (values != null) object = createRecord(values);
