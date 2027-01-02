@@ -24,9 +24,14 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.esotericsoftware.kryo.Kryo;
 import com.esotericsoftware.kryo.Serializer;
 import com.esotericsoftware.kryo.SerializerFactory;
+import com.esotericsoftware.kryo.SerializerFactory.CompatibleFieldSerializerFactory;
 import com.esotericsoftware.kryo.SerializerFactory.FieldSerializerFactory;
+import com.esotericsoftware.kryo.SerializerFactory.TaggedFieldSerializerFactory;
+import com.esotericsoftware.kryo.SerializerFactory.VersionFieldSerializerFactory;
 import com.esotericsoftware.kryo.io.Input;
 import com.esotericsoftware.kryo.io.Output;
+import com.esotericsoftware.kryo.serializers.FieldSerializer.FieldSerializerConfig;
+import com.esotericsoftware.kryo.serializers.TaggedFieldSerializer.Tag;
 
 import org.junit.jupiter.api.Test;
 
@@ -35,18 +40,50 @@ import org.junit.jupiter.api.Test;
 class StackFramesTest {
 	@Test
 	void testFieldSerializer () {
-		for (boolean codeGeneration : new boolean[] {false, true}) {
-			FieldSerializerFactory factory = new FieldSerializerFactory();
-			factory.getConfig().setCodeGeneration(codeGeneration);
-			assertFramesPerObject(4, factory);
-		}
+		FieldSerializerFactory factory = new FieldSerializerFactory();
+		assertFramesPerObject(4, 4, factory, factory.getConfig(), false);
+		assertFramesPerObject(4, 4, factory, factory.getConfig(), true);
+	}
+
+	@Test
+	void testVersionFieldSerializer () {
+		VersionFieldSerializerFactory factory = new VersionFieldSerializerFactory();
+		assertFramesPerObject(4, 4, factory, factory.getConfig(), false);
+		assertFramesPerObject(4, 4, factory, factory.getConfig(), true);
+	}
+
+	@Test
+	void testTaggedFieldSerializer () {
+		TaggedFieldSerializerFactory factory = new TaggedFieldSerializerFactory();
+		factory.getConfig().setReadUnknownTagData(false);
+		assertFramesPerObject(4, 4, factory, factory.getConfig(), false);
+		assertFramesPerObject(4, 4, factory, factory.getConfig(), true);
+
+		factory.getConfig().setReadUnknownTagData(true);
+		assertFramesPerObject(4, 5, factory, factory.getConfig(), false);
+		assertFramesPerObject(4, 5, factory, factory.getConfig(), true);
+	}
+
+	@Test
+	void testCompatibleFieldSerializer () {
+		CompatibleFieldSerializerFactory factory = new CompatibleFieldSerializerFactory();
+		factory.getConfig().setReadUnknownFieldData(false);
+		assertFramesPerObject(5, 6, factory, factory.getConfig(), false);
+		assertFramesPerObject(4, 4, factory, factory.getConfig(), true);
+
+		factory.getConfig().setReadUnknownFieldData(true);
+		assertFramesPerObject(4, 4, factory, factory.getConfig(), false);
+		assertFramesPerObject(4, 5, factory, factory.getConfig(), true);
 	}
 
 	/** Compares two depths, so the frames of the test and of the outermost call don't count. */
-	private static void assertFramesPerObject (int expected, SerializerFactory factory) {
+	private static void assertFramesPerObject (int write, int read, SerializerFactory factory, FieldSerializerConfig config,
+		boolean codeGeneration) {
+		if (codeGeneration && !CachedFields.codeGeneration) return; // Not supported, eg before Java 24 without ASM.
+		config.setCodeGeneration(codeGeneration);
 		int[] shallow = frames(factory, 1), deep = frames(factory, 11);
-		assertEquals(expected, (deep[0] - shallow[0]) / 10f, "write");
-		assertEquals(expected, (deep[1] - shallow[1]) / 10f, "read");
+		assertEquals(write, (deep[0] - shallow[0]) / 10f, "write");
+		assertEquals(read, (deep[1] - shallow[1]) / 10f, "read");
 	}
 
 	/** Returns the number of stack frames when a leaf nested in the specified number of objects is written and read. */
@@ -78,7 +115,7 @@ class StackFramesTest {
 	}
 
 	static public class Node {
-		public Object next;
+		@Tag(1) public Object next;
 	}
 
 	static public class Leaf {

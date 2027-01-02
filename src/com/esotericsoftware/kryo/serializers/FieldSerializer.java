@@ -234,18 +234,16 @@ public class FieldSerializer<T> extends Serializer<T> {
 			return;
 		}
 
-		// Like writeField, but without its stack frame for each nested object.
+		// The fields are written here and not in a method, which would need a stack frame for each nested object.
 		CachedField[] fields = cachedFields.fields();
-		int i = 0;
-		try {
-			for (int n = fields.length; i < n; i++) {
-				if (TRACE) log("Write", fields[i], output.position());
-				fields[i].write(output, object);
+		for (int i = 0, n = fields.length; i < n; i++) {
+			CachedField field = fields[i];
+			if (TRACE) log("Write", field, output.position());
+			try {
+				field.write(output, object);
+			} catch (Exception ex) {
+				throw writeError(ex, field, output);
 			}
-		} catch (KryoException ex) {
-			throw traceField(ex, fields[i]);
-		} catch (Exception ex) {
-			throw new KryoException("Error writing " + fields[i] + " at position " + output.position(), ex);
 		}
 
 		popTypeVariables(pop);
@@ -272,24 +270,19 @@ public class FieldSerializer<T> extends Serializer<T> {
 			return object;
 		}
 
-		// Like readField, but without its stack frame for each nested object.
+		// The fields are read here and not in a method, which would need a stack frame for each nested object.
 		CachedField[] fields = cachedFields.fields();
-		int i = 0;
-		try {
-			for (int n = fields.length; i < n; i++) {
-				CachedField field = fields[i];
-				if (TRACE) log("Read", field, input.position());
-				if (values != null)
-					values[field.index] = field.read(input);
-				else if (field.isFinal)
-					setFinal(field, object, field.read(input));
-				else
+		for (int i = 0, n = fields.length; i < n; i++) {
+			CachedField field = fields[i];
+			if (TRACE) log("Read", field, input.position());
+			try {
+				if (values == null && !field.isFinal)
 					field.read(input, object);
+				else
+					setValue(field, object, values, field.read(input));
+			} catch (Exception ex) {
+				throw readError(ex, field, input);
 			}
-		} catch (KryoException ex) {
-			throw traceField(ex, fields[i]);
-		} catch (Exception ex) {
-			throw new KryoException("Error reading " + fields[i] + " at position " + input.position(), ex);
 		}
 
 		if (values != null) object = createRecord(values);
@@ -335,14 +328,26 @@ public class FieldSerializer<T> extends Serializer<T> {
 		return ex;
 	}
 
+	/** Returns the exception to throw when writing a field fails, which names the field. */
+	static KryoException writeError (Throwable t, CachedField field, Output output) {
+		if (t instanceof KryoException) return traceField((KryoException)t, field);
+		if (t instanceof Error) throw (Error)t;
+		return new KryoException("Error writing " + field + " at position " + output.position(), t);
+	}
+
+	/** Returns the exception to throw when reading a field fails, which names the field. */
+	static KryoException readError (Throwable t, CachedField field, Input input) {
+		if (t instanceof KryoException) return traceField((KryoException)t, field);
+		if (t instanceof Error) throw (Error)t;
+		return new KryoException("Error reading " + field + " at position " + input.position(), t);
+	}
+
 	/** Writes a field, naming it in the exception if writing fails. */
 	void writeField (CachedField field, Output output, Object object) {
 		try {
 			field.write(output, object);
-		} catch (KryoException ex) {
-			throw traceField(ex, field);
 		} catch (Exception ex) {
-			throw new KryoException("Error writing " + field + " at position " + output.position(), ex);
+			throw writeError(ex, field, output);
 		}
 	}
 
@@ -392,21 +397,25 @@ public class FieldSerializer<T> extends Serializer<T> {
 		}
 	}
 
-	/** Reads a field and sets it, with {@link #setFinal(CachedField, Object, Object)} for a final field, or stores its value for a
-	 * record, naming the field in the exception if reading fails. */
+	/** Reads a field and sets it, or stores its value for a record, naming the field in the exception if reading fails. */
 	void readField (CachedField field, Input input, Object object, Object[] values) {
 		try {
-			if (values != null)
-				values[field.index] = field.read(input);
-			else if (field.isFinal)
-				setFinal(field, object, field.read(input));
-			else
+			if (values == null && !field.isFinal)
 				field.read(input, object);
-		} catch (KryoException ex) {
-			throw traceField(ex, field);
+			else
+				setValue(field, object, values, field.read(input));
 		} catch (Exception ex) {
-			throw new KryoException("Error reading " + field + " at position " + input.position(), ex);
+			throw readError(ex, field, input);
 		}
+	}
+
+	/** Sets a value read for a final field with {@link #setFinal(CachedField, Object, Object)}, or stores it for a record.
+	 * @param values The record values, or null to set the field of the object. */
+	void setValue (CachedField field, Object object, Object[] values, Object value) {
+		if (values != null)
+			values[field.index] = value;
+		else
+			setFinal(field, object, value);
 	}
 
 	/** Copies the value of a field, with {@link #setFinal(CachedField, Object, Object)} for a final field, naming the field in the
