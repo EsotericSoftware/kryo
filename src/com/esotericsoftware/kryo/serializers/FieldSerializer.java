@@ -328,14 +328,15 @@ public class FieldSerializer<T> extends Serializer<T> {
 		return ex;
 	}
 
-	/** Returns the exception to throw when writing a field fails, which names the field. */
+	/** Returns the exception to throw when writing a field fails, which names the field. Not in {@link GeneratedFields}, so that
+	 * class isn't initialized for the first time while a stack overflow unwinds, which could make it unusable. */
 	static KryoException writeError (Throwable t, CachedField field, Output output) {
 		if (t instanceof KryoException) return traceField((KryoException)t, field);
 		if (t instanceof Error) throw (Error)t;
 		return new KryoException("Error writing " + field + " at position " + output.position(), t);
 	}
 
-	/** Returns the exception to throw when reading a field fails, which names the field. */
+	/** Returns the exception to throw when reading a field fails, like {@link #writeError(Throwable, CachedField, Output)}. */
 	static KryoException readError (Throwable t, CachedField field, Input input) {
 		if (t instanceof KryoException) return traceField((KryoException)t, field);
 		if (t instanceof Error) throw (Error)t;

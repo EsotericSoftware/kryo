@@ -199,10 +199,11 @@ public class TaggedFieldSerializer<T> extends FieldSerializer<T> {
 				return object;
 			}
 
+			boolean readUnknownTagData = config.readUnknownTagData;
 			for (int i = 0; i < fieldCount; i++) {
 				int tag = input.readVarInt(true); // With legacy chunks, the tags are outside the chunks.
 				long end = chunked ? chunks.beginField(fieldInput) : 0;
-				CachedField cachedField = config.readUnknownTagData ? null : readTags.get(tag);
+				CachedField cachedField = readUnknownTagData ? null : readTags.get(tag);
 				if (cachedField == null)
 					readTag(fieldInput, tag, object, values, chunked);
 				else {

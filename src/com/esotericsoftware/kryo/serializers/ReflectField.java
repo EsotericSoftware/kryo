@@ -214,20 +214,15 @@ class ReflectField extends CachedField {
 	}
 
 	public void read (Input input, Object object) {
-		Object value = readValue(input);
-		try {
-			set(object, value);
-		} catch (IllegalAccessException ex) {
-			throw accessError(field, ex);
-		} catch (Throwable t) {
-			KryoException ex = new KryoException(t);
-			ex.addTrace(name, fieldSerializer.type);
-			throw ex;
-		}
+		setValue(object, readValue(input));
 	}
 
 	void readWithClass (Input input, Object object, Class valueClass) {
-		Object value = valueClass == null ? readValue(input) : readValue(input, valueClass);
+		setValue(object, valueClass == null ? readValue(input) : readValue(input, valueClass));
+	}
+
+	/** Sets a value that was read, naming the field in the exception if setting it fails. */
+	private void setValue (Object object, Object value) {
 		try {
 			set(object, value);
 		} catch (IllegalAccessException ex) {
