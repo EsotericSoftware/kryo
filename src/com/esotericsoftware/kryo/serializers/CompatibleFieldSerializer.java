@@ -138,7 +138,7 @@ public class CompatibleFieldSerializer<T> extends FieldSerializer<T> {
 
 			try {
 				// Write the value class so the field data can be read even if the field is removed. Checking here for a ReflectField
-				// would save a stack frame, but is about 10% slower: the JIT then compiles the writing of the values into this method.
+				// would save a stack frame but is slower, the JIT then compiles the writing of the values into this method.
 				if (readUnknownFieldData)
 					cachedField.writeWithClass(kryo, fieldOutput, object);
 				else
