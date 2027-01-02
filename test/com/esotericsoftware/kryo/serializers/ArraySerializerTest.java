@@ -163,9 +163,23 @@ class ArraySerializerTest extends KryoTestCase {
 		assertEquals(3, kryo.readObject(new Input(output.toBytes()), Empty[].class).length);
 	}
 
+	// A few bytes declaring an oversized plain Object[] are rejected before allocating, with and without references.
+	@Test
+	void testOversizedObjectArray () {
+		kryo.register(Object[].class);
+		for (boolean references : new boolean[] {false, true}) {
+			kryo.setReferences(references);
+			Output output = new Output(16);
+			if (references) output.writeByte(1); // NOT_NULL reference marker for the array itself.
+			output.writeVarInt(100_000_001, true);
+			byte[] bytes = output.toBytes();
+			KryoException ex = assertThrows(KryoException.class, () -> kryo.readObject(new Input(bytes), Object[].class));
+			assertEquals("Buffer underflow.", ex.getMessage());
+		}
+	}
+
 	// With references enabled and elementsCanBeNull false, wrapper elements have no reference marker, so a zero-byte
-	// serializer can write an array with no per-element bytes. Impossible lengths for types that do write a marker are
-	// still rejected before allocating.
+	// serializer can write an array with no per-element bytes.
 	@Test
 	void testZeroByteWrapperElementsWithReferences () {
 		kryo.setReferences(true);
@@ -184,15 +198,6 @@ class ArraySerializerTest extends KryoTestCase {
 		kryo.writeObject(output, new Integer[] {42, 42, 42});
 		Integer[] array = kryo.readObject(new Input(output.toBytes()), Integer[].class);
 		assertArrayEquals(new Integer[] {42, 42, 42}, array);
-
-		ObjectArraySerializer stringSerializer = new ObjectArraySerializer(kryo, String[].class);
-		stringSerializer.setElementsCanBeNull(false);
-		kryo.register(String[].class, stringSerializer);
-		output = new Output(16);
-		output.writeByte(1); // NOT_NULL reference marker for the array itself.
-		output.writeVarInt(100_000_001, true);
-		byte[] bytes = output.toBytes();
-		assertThrows(KryoException.class, () -> kryo.readObject(new Input(bytes), String[].class));
 	}
 
 	public static final class Empty {

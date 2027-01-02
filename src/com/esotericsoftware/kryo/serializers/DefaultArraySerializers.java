@@ -349,10 +349,8 @@ public class DefaultArraySerializers {
 			Class elementClass = type.getComponentType();
 			boolean sameType = elementsAreSameType || kryo.isFinal(elementClass);
 			Serializer elementSerializer = sameType ? kryo.getSerializer(elementClass) : null;
-			boolean referenceMarker = kryo.getReferences()
-				&& (elementsCanBeNull || kryo.getReferenceResolver().useReferences(elementClass));
-			int bytesPerElement = !sameType || referenceMarker || (elementsCanBeNull && !elementSerializer.getAcceptsNull()) ? 1
-				: 0;
+			// An element can take 0 bytes, eg an object without fields, or with a serializer that accepts null and writes nothing.
+			int bytesPerElement = !sameType || (elementsCanBeNull && !elementSerializer.getAcceptsNull()) ? 1 : 0;
 			Object[] object = (Object[])Array.newInstance(elementClass, input.validateArrayLength(n, bytesPerElement));
 			kryo.reference(object);
 			if (sameType) {
