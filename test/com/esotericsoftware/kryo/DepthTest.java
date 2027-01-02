@@ -71,6 +71,24 @@ class DepthTest extends KryoTestCase {
 	}
 
 	@Test
+	void testMaxDepthLoweredWhileWriting () {
+		kryo.register(Object[].class);
+		kryo.register(Node.class, new Serializer<Node>() {
+			public void write (Kryo kryo, Output output, Node node) {
+				kryo.setMaxDepth(1); // Less than the current depth.
+				kryo.writeObject(output, new Object[0]);
+			}
+
+			public Node read (Kryo kryo, Input input, Class<? extends Node> type) {
+				return null;
+			}
+		});
+		KryoException ex = assertThrows(KryoException.class,
+			() -> kryo.writeObject(new Output(1024), new Object[] {new Node()}));
+		assertTrue(ex.getMessage().startsWith("Max depth exceeded: 1."), ex.getMessage());
+	}
+
+	@Test
 	void testCircularReference () throws Exception {
 		runWithLargeStack( () -> {
 			kryo.register(Node.class);

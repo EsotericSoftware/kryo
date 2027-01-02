@@ -1146,7 +1146,7 @@ public class Kryo {
 			else if (thread != Thread.currentThread())
 				throw new ConcurrentModificationException("Kryo must not be accessed concurrently by multiple threads.");
 		}
-		if (depth == maxDepth) throw maxDepthExceeded();
+		if (depth >= maxDepth) throw maxDepthExceeded();
 		depth++;
 	}
 
