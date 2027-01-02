@@ -234,10 +234,18 @@ public class FieldSerializer<T> extends Serializer<T> {
 			return;
 		}
 
+		// Like writeField, but without its stack frame for each nested object.
 		CachedField[] fields = cachedFields.fields();
-		for (int i = 0, n = fields.length; i < n; i++) {
-			if (TRACE) log("Write", fields[i], output.position());
-			writeField(fields[i], output, object);
+		int i = 0;
+		try {
+			for (int n = fields.length; i < n; i++) {
+				if (TRACE) log("Write", fields[i], output.position());
+				fields[i].write(output, object);
+			}
+		} catch (KryoException ex) {
+			throw traceField(ex, fields[i]);
+		} catch (Exception ex) {
+			throw new KryoException("Error writing " + fields[i] + " at position " + output.position(), ex);
 		}
 
 		popTypeVariables(pop);
@@ -264,10 +272,24 @@ public class FieldSerializer<T> extends Serializer<T> {
 			return object;
 		}
 
+		// Like readField, but without its stack frame for each nested object.
 		CachedField[] fields = cachedFields.fields();
-		for (int i = 0, n = fields.length; i < n; i++) {
-			if (TRACE) log("Read", fields[i], input.position());
-			readField(fields[i], input, object, values);
+		int i = 0;
+		try {
+			for (int n = fields.length; i < n; i++) {
+				CachedField field = fields[i];
+				if (TRACE) log("Read", field, input.position());
+				if (values != null)
+					values[field.index] = field.read(input);
+				else if (field.isFinal)
+					setFinal(field, object, field.read(input));
+				else
+					field.read(input, object);
+			}
+		} catch (KryoException ex) {
+			throw traceField(ex, fields[i]);
+		} catch (Exception ex) {
+			throw new KryoException("Error reading " + fields[i] + " at position " + input.position(), ex);
 		}
 
 		if (values != null) object = createRecord(values);
