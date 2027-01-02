@@ -208,7 +208,7 @@ public class Kryo {
 	private boolean formatUsed;
 	private Predicate<Class> allowedUnregisteredClasses;
 
-	private int depth, maxDepth = Integer.MAX_VALUE;
+	private int depth, maxDepth = 1000;
 	private boolean autoReset = true;
 	private volatile Thread thread;
 	private ObjectMap context, graphContext;
@@ -1146,8 +1146,18 @@ public class Kryo {
 			else if (thread != Thread.currentThread())
 				throw new ConcurrentModificationException("Kryo must not be accessed concurrently by multiple threads.");
 		}
-		if (depth == maxDepth) throw new KryoException("Max depth exceeded: " + depth);
+		if (depth == maxDepth) throw maxDepthExceeded();
 		depth++;
+	}
+
+	private KryoException maxDepthExceeded () {
+		String message = "Max depth exceeded: " + maxDepth + ". ";
+		if (!references) {
+			message += "The most likely cause is that your data has a circular reference. "
+				+ "Try enabling references with Kryo.setReferences(true), or "
+				+ "FieldSerializerConfig#setIgnoreSyntheticFields(true) if an inner class is serialized with its outer instance. ";
+		}
+		return new KryoException(message + "If your object graph is really deeper, increase the limit with Kryo.setMaxDepth(int).");
 	}
 
 	public ClassResolver getClassResolver () {
@@ -1364,9 +1374,12 @@ public class Kryo {
 		this.autoReset = autoReset;
 	}
 
-	/** Sets the maximum depth of an object graph. This can be used to prevent malicious data from causing a stack overflow. It
-	 * also limits the work that deeply nested malicious data can cause during deserialization, which for some object graphs grows
-	 * exponentially with the depth. Default is {@link Integer#MAX_VALUE}. */
+	/** Sets the maximum depth of an object graph that is written or read. A deeper object graph, or a circular reference without
+	 * {@link #setReferences(boolean) references}, throws an exception instead of causing a stack overflow. A higher limit can need
+	 * a larger stack. Use {@link Integer#MAX_VALUE} for no limit. Default is 1000.
+	 * <p>
+	 * The default doesn't make it safe to read malicious data: the work it can cause grows exponentially with the depth for some
+	 * object graphs, and is not limited enough by a depth of 1000. */
 	public void setMaxDepth (int maxDepth) {
 		if (maxDepth <= 0) throw new IllegalArgumentException("maxDepth must be > 0.");
 		this.maxDepth = maxDepth;

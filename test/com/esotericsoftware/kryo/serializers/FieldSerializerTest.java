@@ -904,6 +904,7 @@ class FieldSerializerTest extends KryoTestCase {
 	void testCircularReference () {
 		kryo.register(CircularReference.class);
 		kryo.register(CircularReference.Inner.class);
+		kryo.setMaxDepth(Integer.MAX_VALUE);
 
 		CircularReference instance = new CircularReference();
 		try {

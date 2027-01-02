@@ -19,6 +19,11 @@
 
 package com.esotericsoftware.kryo;
 
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.esotericsoftware.kryo.io.Input;
+import com.esotericsoftware.kryo.io.Output;
+
 import org.junit.jupiter.api.Test;
 
 class DepthTest extends KryoTestCase {
@@ -40,5 +45,65 @@ class DepthTest extends KryoTestCase {
 		}
 		kryo.register(Node.class);
 		roundTrip(302, root);
+	}
+
+	@Test
+	void testDefaultMaxDepth () throws Exception {
+		runWithLargeStack( () -> {
+			kryo.register(Node.class);
+			roundTrip(1001, nodes(1000));
+
+			Output output = new Output(1024, -1);
+			KryoException ex = assertThrows(KryoException.class, () -> kryo.writeObject(output, nodes(1001)));
+			assertTrue(ex.getMessage().startsWith("Max depth exceeded: 1000."), ex.getMessage());
+			assertEquals(0, kryo.getDepth());
+
+			// Deeper data, eg written by Kryo 5, needs a higher limit.
+			output.reset();
+			kryo.setMaxDepth(Integer.MAX_VALUE);
+			kryo.writeObject(output, nodes(1001));
+			kryo.setMaxDepth(1000);
+			ex = assertThrows(KryoException.class, () -> kryo.readObject(new Input(output.toBytes()), Node.class));
+			assertTrue(ex.getMessage().startsWith("Max depth exceeded: 1000."), ex.getMessage());
+			kryo.setMaxDepth(1001);
+			kryo.readObject(new Input(output.toBytes()), Node.class);
+		});
+	}
+
+	@Test
+	void testCircularReference () throws Exception {
+		runWithLargeStack( () -> {
+			kryo.register(Node.class);
+			Node<String> node = new Node<>();
+			node.child = node;
+			KryoException ex = assertThrows(KryoException.class, () -> kryo.writeObject(new Output(1024, -1), node));
+			assertTrue(ex.getMessage().contains("Kryo.setReferences(true)"), ex.getMessage());
+
+			kryo.setReferences(true);
+			Output output = new Output(1024, -1);
+			kryo.writeObject(output, node);
+			Node read = kryo.readObject(new Input(output.toBytes()), Node.class);
+			assertSame(read, read.child);
+		});
+	}
+
+	private static Node<String> nodes (int count) {
+		Node<String> root = null;
+		for (int i = 0; i < count; i++) {
+			Node<String> node = new Node<>();
+			node.child = root;
+			root = node;
+		}
+		return root;
+	}
+
+	/** So the result doesn't depend on the stack size of the test thread. */
+	private static void runWithLargeStack (Runnable runnable) throws Exception {
+		Throwable[] thrown = new Throwable[1];
+		Thread thread = new Thread(null, runnable, "DepthTest", 16 * 1024 * 1024);
+		thread.setUncaughtExceptionHandler( (t, ex) -> thrown[0] = ex);
+		thread.start();
+		thread.join();
+		if (thrown[0] != null) throw new AssertionError(thrown[0]);
 	}
 }

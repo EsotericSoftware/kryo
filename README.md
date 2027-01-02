@@ -861,7 +861,7 @@ for (Field field : fields) {
 
 The serializers Kryo provides use the call stack when serializing nested objects. Kryo minimizes stack calls, but a stack overflow can occur for extremely deep object graphs. This is a common issue for most serialization libraries, including the built-in Java serialization. The stack size can be increased using `-Xss`, but note that this applies to all threads. Large stack sizes in a JVM with many threads may use a large amount of memory.
 
-Kryo `setMaxDepth` can be used to limit the maximum depth of an object graph. This can prevent malicious data from causing a stack overflow.
+Kryo throws an exception if an object graph is more than 1,000 objects deep, which is usually before the stack overflows. Use `setMaxDepth` to change this limit. Deeper object graphs can also need a larger stack.
 
 The maximum depth also limits how much work deserialization can cause, which for some object graphs grows exponentially with the depth (see [SerialDoS](https://gist.github.com/coekie/a27cc406fc9f3dc7a70d)). When reading data from untrusted sources, set it to the deepest object graph the application expects. Note that Kryo is not designed to make deserialization of untrusted data safe.
 
