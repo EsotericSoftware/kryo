@@ -22,7 +22,7 @@ package com.esotericsoftware.kryo;
 /** General Kryo RuntimeException.
  * @author Nathan Sweet */
 public class KryoException extends RuntimeException {
-	private StringBuffer trace;
+	private StringBuilder trace;
 
 	public KryoException () {
 		super();
@@ -42,7 +42,7 @@ public class KryoException extends RuntimeException {
 
 	public String getMessage () {
 		if (trace == null) return super.getMessage();
-		StringBuffer buffer = new StringBuffer(512);
+		StringBuilder buffer = new StringBuilder(512);
 		buffer.append(super.getMessage());
 		if (buffer.length() > 0) buffer.append('\n');
 		buffer.append("Serialization trace:");
@@ -54,7 +54,7 @@ public class KryoException extends RuntimeException {
 	 * {@link Serializer Serializers} can catch {@link KryoException}, add trace information, and rethrow the exception. */
 	public void addTrace (String info) {
 		if (info == null) throw new IllegalArgumentException("info cannot be null.");
-		if (trace == null) trace = new StringBuffer(512);
+		if (trace == null) trace = new StringBuilder(512);
 		trace.append('\n');
 		trace.append(info);
 	}
