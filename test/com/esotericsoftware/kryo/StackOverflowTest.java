@@ -46,6 +46,7 @@ class StackOverflowTest {
 		public String get () {
 			Kryo kryo = new Kryo();
 			kryo.setRegistrationRequired(false);
+			kryo.setMaxDepth(Integer.MAX_VALUE);
 			Node node = new Node();
 			node.next = node;
 			String first, later;
