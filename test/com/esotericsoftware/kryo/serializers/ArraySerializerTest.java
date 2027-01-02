@@ -165,6 +165,46 @@ class ArraySerializerTest extends KryoTestCase {
 		assertEquals(3, kryo.readObject(new Input(output.toBytes()), Empty[].class).length);
 	}
 
+	// A few bytes declaring an oversized plain Object[] are rejected before allocating, with and without references.
+	@Test
+	void testOversizedObjectArray () {
+		kryo.register(Object[].class);
+		for (boolean references : new boolean[] {false, true}) {
+			kryo.setReferences(references);
+			Output output = new Output(16);
+			if (references) output.writeByte(1); // NOT_NULL reference marker for the array itself.
+			output.writeVarInt(100_000_001, true);
+			int lengthEnd = output.position();
+			output.writeInt(0); // Null elements, which must not be read.
+			Input input = new Input(output.toBytes());
+			KryoException ex = assertThrows(KryoException.class, () -> kryo.readObject(input, Object[].class));
+			assertEquals("Buffer underflow.", ex.getMessage());
+			assertEquals(lengthEnd, input.position());
+		}
+	}
+
+	// With references enabled and elementsCanBeNull false, wrapper elements have no reference marker, so a zero-byte
+	// serializer can write an array with no per-element bytes.
+	@Test
+	void testZeroByteWrapperElementsWithReferences () {
+		kryo.setReferences(true);
+		kryo.register(Integer.class, new Serializer<Integer>() {
+			public void write (Kryo kryo, Output output, Integer object) {
+			}
+
+			public Integer read (Kryo kryo, Input input, Class<? extends Integer> type) {
+				return 42;
+			}
+		});
+		ObjectArraySerializer serializer = new ObjectArraySerializer(kryo, Integer[].class);
+		serializer.setElementsCanBeNull(false);
+		kryo.register(Integer[].class, serializer);
+		Output output = new Output(64);
+		kryo.writeObject(output, new Integer[] {42, 42, 42});
+		Integer[] array = kryo.readObject(new Input(output.toBytes()), Integer[].class);
+		assertArrayEquals(new Integer[] {42, 42, 42}, array);
+	}
+
 	static class EmptySerializer extends Serializer<Empty> {
 		{
 			setAcceptsNull(true);
