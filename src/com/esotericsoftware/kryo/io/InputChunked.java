@@ -86,6 +86,9 @@ public class InputChunked extends Input {
 				if (b == -1) return false;
 				result |= (b & 0x7F) << offset;
 				if ((b & 0x80) == 0) {
+					// OutputChunked writes a buffer position, so a negative size is corrupt or crafted data. It would be passed to
+					// fill as a negative count and would leave nextChunk nothing to skip.
+					if (result < 0) throw new KryoException("Chunk size is negative: " + result);
 					chunkSize = result;
 					if (TRACE && chunkSize > 0) trace("kryo", "Read chunk: " + chunkSize);
 					return true;
