@@ -24,6 +24,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.esotericsoftware.kryo.Kryo;
 import com.esotericsoftware.kryo.Serializer;
 import com.esotericsoftware.kryo.SerializerFactory;
+import com.esotericsoftware.kryo.SerializerFactory.FieldSerializerFactory;
 import com.esotericsoftware.kryo.io.Input;
 import com.esotericsoftware.kryo.io.Output;
 
@@ -34,7 +35,11 @@ import org.junit.jupiter.api.Test;
 class StackFramesTest {
 	@Test
 	void testFieldSerializer () {
-		assertFramesPerObject(4, new SerializerFactory.FieldSerializerFactory());
+		for (boolean codeGeneration : new boolean[] {false, true}) {
+			FieldSerializerFactory factory = new FieldSerializerFactory();
+			factory.getConfig().setCodeGeneration(codeGeneration);
+			assertFramesPerObject(4, factory);
+		}
 	}
 
 	/** Compares two depths, so the frames of the test and of the outermost call don't count. */
