@@ -172,9 +172,12 @@ class ArraySerializerTest extends KryoTestCase {
 			Output output = new Output(16);
 			if (references) output.writeByte(1); // NOT_NULL reference marker for the array itself.
 			output.writeVarInt(100_000_001, true);
-			byte[] bytes = output.toBytes();
-			KryoException ex = assertThrows(KryoException.class, () -> kryo.readObject(new Input(bytes), Object[].class));
+			int lengthEnd = output.position();
+			output.writeInt(0); // Null elements, which must not be read.
+			Input input = new Input(output.toBytes());
+			KryoException ex = assertThrows(KryoException.class, () -> kryo.readObject(input, Object[].class));
 			assertEquals("Buffer underflow.", ex.getMessage());
+			assertEquals(lengthEnd, input.position());
 		}
 	}
 
